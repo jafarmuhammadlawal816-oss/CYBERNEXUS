@@ -89,7 +89,9 @@ public class MainActivity extends Activity {
         private boolean internetValidated = false;
         private long lastNetworkCheck = 0;
         private int lessonIndex = -1;
-        private String threatResult = "No URL checked yet";
+        private String threatResult = "No intelligence lookup yet";
+        private String threatStatus = "LIVE INTELLIGENCE NOT CONFIGURED";
+        private boolean threatBusy = false;
         private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
         private final ArrayList<JSONObject> aiMessages = new ArrayList<>();
         private String aiEndpoint;
@@ -296,16 +298,21 @@ public class MainActivity extends Activity {
 
         private void drawThreat(Canvas c, float w, float h) {
             text(c,"THREAT INTELLIGENCE",18,91,15,Color.WHITE,true);
-            text(c,"Offline URL structure checker",18,110,8,tone(120,161,190),false);
-            panel(c,18,137,w-18,222,shade(205,10,27,47));
-            text(c,"URL SAFETY CHECK",32,165,9,tone(54,214,242),true);
-            text(c,"Tap the panel below to inspect a URL.",32,188,8,Color.WHITE,false);
-            panel(c,18,238,w-18,306,shade(205,10,42,58));
-            text(c,"ANALYSE A URL",32,278,10,tone(54,214,242),true);
-            panel(c,18,323,w-18,391,shade(205,10,27,47));
-            text(c,"LAST RESULT",32,349,8,tone(54,214,242),true);
-            text(c,threatResult,32,371,7,Color.WHITE,false);
-            text(c,"Local heuristic only; not a reputation lookup.",18,416,7,tone(120,161,190),false);
+            text(c,"MULTI-SOURCE REPUTATION CONSOLE",18,110,7,tone(120,161,190),true);
+            panel(c,18,128,w-18,188,shade(205,10,27,47));
+            text(c,"INTELLIGENCE LINK",31,151,8,tone(54,214,242),true);
+            text(c,threatBusy?"QUERY IN PROGRESS…":threatStatus,31,173,7,threatBusy?tone(255,190,70):tone(70,220,160),true);
+            panel(c,18,201,w-18,267,shade(205,10,42,58));
+            text(c,"SCAN URL  /  DOMAIN  /  IP",31,240,9,tone(255,75,105),true);
+            panel(c,18,280,w-18,380,shade(205,10,27,47));
+            text(c,"LATEST INTELLIGENCE REPORT",31,305,8,tone(54,214,242),true);
+            String[] rows=threatResult.split("\\n");
+            float yy=326;
+            for(int i=0;i<rows.length && i<3;i++){
+                String line=rows[i].length()>47?rows[i].substring(0,44)+"...":rows[i];
+                text(c,line,31,yy,6.5f,Color.WHITE,false); yy+=16;
+            }
+            text(c,"Providers require API credentials on Cloudflare.",18,407,6.5f,tone(120,161,190),false);
         }
 
         private void drawAcademy(Canvas c, float w, float h) {
@@ -341,6 +348,103 @@ public class MainActivity extends Activity {
                 paint(col,1);p.setTextSize(d(size));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 c.drawText(label,d(x-p.measureText(label)/density/2),d(top+45),p);
             }
+        }
+
+        private void showThreatLookup() {
+            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+                showNexusMessage("THREAT INTEL OFFLINE",
+                        "Configure the Cloudflare Worker URL in NEXUS AI settings first.", "CLOSE");
+                return;
+            }
+            final EditText input = new EditText(MainActivity.this);
+            input.setSingleLine(true);
+            input.setHint("example.com  |  https://...  |  8.8.8.8");
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            LinearLayout box = new LinearLayout(MainActivity.this);
+            int pad = (int)d(16);
+            box.setPadding(pad,pad,pad,pad);
+            box.addView(input,new LinearLayout.LayoutParams(-1,-2));
+            AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("LIVE THREAT INTELLIGENCE")
+                    .setMessage("Look up a public URL, domain or IP address using connected intelligence providers.")
+                    .setView(box).setNegativeButton("Cancel",null)
+                    .setPositiveButton("LOOK UP",null).create();
+            dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
+                String indicator = input.getText().toString().trim();
+                if (indicator.isEmpty()) { input.setError("Enter a URL, domain or IP"); return; }
+                dialog.dismiss();
+                runThreatLookup(indicator);
+            }));
+            dialog.show();
+        }
+
+        private void runThreatLookup(String indicator) {
+            threatBusy = true;
+            threatStatus = "CONTACTING INTELLIGENCE PROVIDERS";
+            threatResult = "Query submitted: " + indicator;
+            invalidate();
+            aiExecutor.execute(() -> {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection)new URL(aiEndpoint + "/threat-intel").openConnection();
+                    connection.setRequestMethod("POST");
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(45000);
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                    JSONObject payload = new JSONObject().put("indicator",indicator);
+                    try (OutputStream out = connection.getOutputStream()) {
+                        out.write(payload.toString().getBytes("UTF-8"));
+                    }
+                    int code = connection.getResponseCode();
+                    java.io.InputStream stream = code >= 200 && code < 300
+                            ? connection.getInputStream() : connection.getErrorStream();
+                    StringBuilder response = new StringBuilder();
+                    if (stream != null) {
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream,"UTF-8"))) {
+                            String line;
+                            while ((line=reader.readLine())!=null) response.append(line);
+                        }
+                    }
+                    JSONObject result = new JSONObject(response.toString());
+                    if (code < 200 || code >= 300) {
+                        throw new Exception(result.optString("error","Threat lookup failed with HTTP "+code));
+                    }
+                    StringBuilder report = new StringBuilder();
+                    report.append("INDICATOR: ").append(result.optString("indicator",indicator));
+                    JSONArray providers = result.optJSONArray("providers");
+                    if (providers != null) {
+                        for (int i=0;i<providers.length();i++) {
+                            JSONObject provider = providers.optJSONObject(i);
+                            if (provider == null) continue;
+                            report.append("\\n").append(provider.optString("name","Provider"))
+                                    .append(": ").append(provider.optString("summary","No result"));
+                        }
+                    }
+                    final String finalReport = report.toString();
+                    final String finalStatus = result.optString("status","LOOKUP COMPLETE");
+                    runOnUiThread(() -> {
+                        threatBusy = false;
+                        threatStatus = finalStatus;
+                        threatResult = finalReport;
+                        invalidate();
+                        showNexusMessage("THREAT INTELLIGENCE REPORT", finalReport
+                                + "\\n\\nProvider coverage depends on configured Cloudflare credentials. A clean result is not proof of safety.",
+                                "CLOSE");
+                    });
+                } catch (Exception ex) {
+                    final String message = ex.getMessage()==null?"Threat lookup unavailable.":ex.getMessage();
+                    runOnUiThread(() -> {
+                        threatBusy = false;
+                        threatStatus = "LOOKUP FAILED";
+                        threatResult = message;
+                        invalidate();
+                        showNexusMessage("INTELLIGENCE LINK ERROR",message,"CLOSE");
+                    });
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            });
         }
 
         private void showUrlChecker() {
@@ -865,7 +969,7 @@ public class MainActivity extends Activity {
                 }
                 float x=e.getX()/density,y=e.getY()/density;
                 if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
-                if(selected==3 && y>225 && y<315){showUrlChecker();return true;}
+                if(selected==3 && y>190 && y<275){showThreatLookup();return true;}
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
                 if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
                 if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
