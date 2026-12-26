@@ -27,6 +27,9 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
+import android.view.ViewGroup;
+import android.widget.ScrollView;
 import android.graphics.Shader;
 import android.text.InputType;
 import android.view.Gravity;
@@ -427,6 +430,79 @@ public class MainActivity extends Activity {
                     }).show();
         }
 
+        private GradientDrawable nexusSurface(int fill, int stroke) {
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(fill);
+            shape.setCornerRadius(d(18));
+            shape.setStroke((int)d(1), stroke);
+            return shape;
+        }
+
+        private TextView nexusLabel(String value, float size, int color, boolean bold) {
+            TextView view = new TextView(MainActivity.this);
+            view.setText(value);
+            view.setTextSize(size);
+            view.setTextColor(color);
+            view.setTypeface(android.graphics.Typeface.create(
+                    bold ? "sans-serif" : "sans-serif-light",
+                    bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+            return view;
+        }
+
+        private void showNexusMessage(String heading, String message, String buttonText) {
+            LinearLayout shell = new LinearLayout(MainActivity.this);
+            shell.setOrientation(LinearLayout.VERTICAL);
+            shell.setPadding((int)d(20), (int)d(18), (int)d(20), (int)d(16));
+            shell.setBackground(nexusSurface(Color.rgb(12, 5, 12), Color.rgb(150, 22, 48)));
+
+            LinearLayout header = new LinearLayout(MainActivity.this);
+            header.setOrientation(LinearLayout.VERTICAL);
+            TextView eyebrow = nexusLabel("CYBERNEXUS  /  SECURE CHANNEL", 9, Color.rgb(255, 75, 105), true);
+            TextView title = nexusLabel(heading, 21, Color.WHITE, true);
+            title.setPadding(0, (int)d(6), 0, (int)d(4));
+            TextView state = nexusLabel("●  ENCRYPTED RESPONSE DISPLAY", 9, Color.rgb(210, 92, 112), true);
+            header.addView(eyebrow);
+            header.addView(title);
+            header.addView(state);
+            shell.addView(header);
+
+            View rule = new View(MainActivity.this);
+            rule.setBackgroundColor(Color.rgb(120, 20, 42));
+            LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(-1, (int)d(1));
+            ruleParams.topMargin = (int)d(14);
+            ruleParams.bottomMargin = (int)d(14);
+            shell.addView(rule, ruleParams);
+
+            ScrollView scroll = new ScrollView(MainActivity.this);
+            scroll.setFillViewport(false);
+            TextView body = nexusLabel(message, 15, Color.rgb(238, 229, 233), false);
+            body.setLineSpacing(d(4), 1.08f);
+            body.setPadding((int)d(14), (int)d(14), (int)d(14), (int)d(14));
+            body.setBackground(nexusSurface(Color.rgb(24, 10, 19), Color.rgb(82, 25, 43)));
+            scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+            shell.addView(scroll, scrollParams);
+
+            Button close = new Button(MainActivity.this);
+            close.setText(buttonText);
+            close.setTextColor(Color.WHITE);
+            close.setAllCaps(true);
+            close.setBackground(nexusSurface(Color.rgb(145, 12, 43), Color.rgb(255, 76, 105)));
+            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, (int)d(48));
+            buttonParams.topMargin = (int)d(14);
+            shell.addView(close, buttonParams);
+
+            AlertDialog dialog = new AlertDialog.Builder(MainActivity.this).create();
+            dialog.setView(shell, 0, 0, 0, 0);
+            close.setOnClickListener(v -> dialog.dismiss());
+            dialog.show();
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels * 0.92),
+                        (int)(getResources().getDisplayMetrics().heightPixels * 0.72));
+            }
+        }
+
         private void showAiChatInput() {
             if(aiEndpoint==null || aiEndpoint.trim().isEmpty()) {
                 new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS AI setup")
@@ -477,8 +553,7 @@ public class MainActivity extends Activity {
                     synchronized(aiMessages) { aiMessages.add(new JSONObject().put("role","assistant").put("content",reply)); }
                     runOnUiThread(() -> {
                         aiBusy=false; aiStatus="CONNECTED"; aiReply=reply; invalidate();
-                        new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS AI")
-                                .setMessage(reply).setPositiveButton("Continue",null).show();
+                        showNexusMessage("NEXUS RESPONSE", reply, "CONTINUE");
                         speakReply(reply);
                     });
                 } catch(Exception ex) {
@@ -486,9 +561,7 @@ public class MainActivity extends Activity {
                         aiBusy=false; aiStatus="Connection error";
                         aiReply=ex.getMessage()==null?"Unable to reach the AI service.":ex.getMessage();
                         invalidate();
-                        new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS connection")
-                                .setMessage(aiReply+"\\n\\nCheck the Worker URL, deployment and GROQ_API_KEY secret.")
-                                .setPositiveButton("OK",null).show();
+                        showNexusMessage("CONNECTION ALERT", aiReply+"\\n\\nCheck the Worker URL, deployment and GROQ_API_KEY secret.", "DISMISS");
                     });
                 } finally { if(connection!=null) connection.disconnect(); }
             });
