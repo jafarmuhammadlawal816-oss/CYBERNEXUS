@@ -21,10 +21,56 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ status: "ok", service: "CYBERNEXUS NEXUS AI", configured: Boolean(env.GROQ_API_KEY) });
+      return json({ status: "ok", service: "CYBERNEXUS NEXUS AI", configured: Boolean(env.GROQ_API_KEY), speechConfigured: Boolean(env.FISH_API_KEY), voiceConfigured: Boolean(env.FISH_REFERENCE_ID) });
     }
+    if (request.method === "POST" && url.pathname === "/speak") {
+      if (!env.FISH_API_KEY) return json({ error: "Speech is not configured: add the FISH_API_KEY Worker secret." }, 503);
+      let speechBody;
+      try { speechBody = await request.json(); }
+      catch { return json({ error: "Request body must be valid JSON." }, 400); }
+      const speechText = typeof speechBody.text === "string" ? speechBody.text.trim() : "";
+      if (!speechText || speechText.length > 2000) {
+        return json({ error: "Speech text must contain 1–2,000 characters." }, 400);
+      }
+      try {
+        const fishPayload = { text: speechText, format: "mp3" };
+        if (env.FISH_REFERENCE_ID) fishPayload.reference_id = env.FISH_REFERENCE_ID;
+        const upstream = await fetch("https://api.fish.audio/v1/tts", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.FISH_API_KEY}`,
+            "Content-Type": "application/json",
+            "model": env.FISH_MODEL || "s3-pro"
+          },
+          body: JSON.stringify(fishPayload)
+        });
+        if (!upstream.ok) {
+          const details = await upstream.text().catch(() => "");
+          console.error("Fish Audio request failed:", upstream.status, details.slice(0, 500));
+          return json({ error: upstream.status === 401 ? "Fish Audio rejected the API key."
+            : upstream.status === 402 ? "Fish Audio account needs API credit or has reached its spend limit."
+            : upstream.status === 403 ? "Fish Audio API key needs the tts:write permission."
+            : upstream.status === 429 ? "Fish Audio is rate-limiting requests. Try again shortly."
+            : `Fish Audio could not generate speech (HTTP ${upstream.status}).` }, 502);
+        }
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Content-Type": "audio/mpeg",
+            "Cache-Control": "no-store"
+          }
+        });
+      } catch (error) {
+        console.error("Fish Audio Worker error:", error);
+        return json({ error: "Speech generation is temporarily unavailable." }, 502);
+      }
+    }
+
     if (request.method !== "POST" || url.pathname !== "/chat") {
-      return json({ error: "Use GET /health or POST /chat." }, 404);
+      return json({ error: "Use GET /health, POST /chat, or POST /speak." }, 404);
     }
     if (!env.GROQ_API_KEY) return json({ error: "The server is missing its GROQ_API_KEY secret." }, 503);
 
