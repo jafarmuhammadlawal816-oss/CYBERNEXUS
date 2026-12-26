@@ -29,6 +29,15 @@ import android.widget.TextView;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
@@ -53,11 +62,18 @@ public class MainActivity extends Activity {
         private long lastNetworkCheck = 0;
         private int lessonIndex = -1;
         private String threatResult = "No URL checked yet";
+        private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
+        private final ArrayList<JSONObject> aiMessages = new ArrayList<>();
+        private String aiEndpoint;
+        private String aiStatus = "Cloud AI not configured";
+        private String aiReply = "Configure your secure Cloudflare Worker endpoint to start chatting.";
+        private boolean aiBusy = false;
 
         NexusView() {
             super(MainActivity.this);
             density = getResources().getDisplayMetrics().density;
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            aiEndpoint = getSharedPreferences("nexus", MODE_PRIVATE).getString("worker_url", "");
             refreshNetwork();
         }
 
@@ -196,18 +212,19 @@ public class MainActivity extends Activity {
 
         private void drawAi(Canvas c, float w, float h) {
             text(c, "NEXUS AI", 18, 91, 17, Color.WHITE, true);
-            text(c, "Cybersecurity learning and quick guidance", 18, 110, 9, Color.rgb(120,161,190), false);
-            panel(c,18,137,w-18,224,Color.argb(205,10,27,47));
-            text(c,"ASSISTANT STATUS",32,163,9,Color.rgb(54,214,242),true);
-            text(c,"Cloud AI is not connected yet.",32,184,9,Color.WHITE,false);
-            text(c,"You can still use the built-in safety guide below.",32,202,7,Color.rgb(170,196,216),false);
-            panel(c,18,239,w-18,326,Color.argb(205,10,27,47));
-            text(c,"QUICK SECURITY TIP",32,266,9,Color.rgb(54,214,242),true);
-            text(c,"Use unique passwords and enable",32,287,9,Color.WHITE,false);
-            text(c,"multi-factor authentication on important",32,303,9,Color.WHITE,false);
-            text(c,"accounts. Never share one-time codes.",32,319,9,Color.WHITE,false);
-            panel(c,18,341,w-18,397,Color.argb(205,10,27,47));
-            text(c,"ASK FOR A SECURITY CHECKLIST",32,375,8,Color.rgb(54,214,242),true);
+            text(c, "Your cybersecurity assistant", 18, 110, 9, Color.rgb(120,161,190), false);
+            panel(c,18,137,w-18,207,Color.argb(205,10,27,47));
+            text(c,"ASSISTANT STATUS",32,162,9,Color.rgb(54,214,242),true);
+            text(c,aiBusy?"NEXUS is thinking…":aiStatus,32,184,8,Color.WHITE,false);
+            panel(c,18,220,w-18,294,Color.argb(205,10,27,47));
+            text(c,"LATEST RESPONSE",32,246,9,Color.rgb(54,214,242),true);
+            String preview=aiReply.length()>76?aiReply.substring(0,73)+"...":aiReply;
+            text(c,preview,32,269,7,Color.WHITE,false);
+            panel(c,18,307,w-18,365,Color.argb(205,10,42,58));
+            text(c,"CHAT WITH NEXUS AI",32,341,9,Color.rgb(54,214,242),true);
+            panel(c,18,378,w-18,431,Color.argb(205,10,27,47));
+            text(c,"CONFIGURE CLOUD CONNECTION",32,410,8,Color.rgb(54,214,242),true);
+            text(c,"Built-in checklist remains available offline.",18,452,7,Color.rgb(120,161,190),false);
         }
 
         private void drawNetwork(Canvas c, float w, float h) {
@@ -341,6 +358,96 @@ public class MainActivity extends Activity {
                     .setPositiveButton("Got it",null).show();
         }
 
+        private void configureAiEndpoint() {
+            final EditText input = new EditText(MainActivity.this);
+            input.setSingleLine(true);
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            input.setHint("https://your-worker.your-subdomain.workers.dev");
+            input.setText(aiEndpoint);
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Connect NEXUS AI")
+                    .setMessage("Paste your deployed Cloudflare Worker URL. Do not paste your Groq API key here.")
+                    .setView(input).setNegativeButton("Cancel", null)
+                    .setPositiveButton("Save", (dialog, which) -> {
+                        String value=input.getText().toString().trim();
+                        if(!value.startsWith("https://") || value.length()>240) {
+                            new AlertDialog.Builder(MainActivity.this).setMessage("Enter a valid HTTPS Worker URL.")
+                                    .setPositiveButton("OK",null).show(); return;
+                        }
+                        aiEndpoint=value.replaceAll("/+$","");
+                        getSharedPreferences("nexus",MODE_PRIVATE).edit().putString("worker_url",aiEndpoint).apply();
+                        aiStatus="Cloud Worker configured";
+                        aiReply="Connection saved. Send a message to test NEXUS AI.";
+                        invalidate();
+                    }).show();
+        }
+
+        private void showAiChatInput() {
+            if(aiEndpoint==null || aiEndpoint.trim().isEmpty()) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS AI setup")
+                        .setMessage("Connect your Cloudflare Worker first. The Groq key stays securely on the Worker.")
+                        .setNegativeButton("Later",null)
+                        .setPositiveButton("Configure",(dialog,which)->configureAiEndpoint()).show(); return;
+            }
+            final EditText input=new EditText(MainActivity.this);
+            input.setHint("Ask a cybersecurity question…"); input.setMinLines(2); input.setGravity(Gravity.TOP);
+            new AlertDialog.Builder(MainActivity.this).setTitle("Chat with NEXUS")
+                    .setView(input).setNegativeButton("Cancel",null)
+                    .setPositiveButton("Send",(dialog,which)->sendAiMessage(input.getText().toString().trim())).show();
+        }
+
+        private void sendAiMessage(String message) {
+            if(message.isEmpty()) return;
+            if(message.length()>2000) {
+                new AlertDialog.Builder(MainActivity.this).setMessage("Please keep messages under 2,000 characters.")
+                        .setPositiveButton("OK",null).show(); return;
+            }
+            try {
+                synchronized(aiMessages) {
+                    aiMessages.add(new JSONObject().put("role","user").put("content",message));
+                    while(aiMessages.size()>12) aiMessages.remove(0);
+                }
+            } catch(Exception ignored) {}
+            aiBusy=true; aiStatus="Connecting to secure AI gateway…"; aiReply="NEXUS is preparing your response."; invalidate();
+            aiExecutor.execute(() -> {
+                HttpURLConnection connection=null;
+                try {
+                    connection=(HttpURLConnection)new URL(aiEndpoint+"/chat").openConnection();
+                    connection.setRequestMethod("POST"); connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(45000); connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                    JSONArray messages=new JSONArray();
+                    synchronized(aiMessages) { for(JSONObject item:aiMessages) messages.put(item); }
+                    JSONObject payload=new JSONObject().put("messages",messages);
+                    try(OutputStream out=connection.getOutputStream()) { out.write(payload.toString().getBytes("UTF-8")); }
+                    int code=connection.getResponseCode();
+                    java.io.InputStream stream=code>=200 && code<300?connection.getInputStream():connection.getErrorStream();
+                    StringBuilder body=new StringBuilder();
+                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"))) {
+                        String line; while((line=reader.readLine())!=null) body.append(line);
+                    }
+                    JSONObject result=new JSONObject(body.toString());
+                    if(code<200 || code>=300) throw new Exception(result.optString("error","AI service returned HTTP "+code));
+                    String reply=result.optString("reply","No response was returned.");
+                    synchronized(aiMessages) { aiMessages.add(new JSONObject().put("role","assistant").put("content",reply)); }
+                    runOnUiThread(() -> {
+                        aiBusy=false; aiStatus="CONNECTED"; aiReply=reply; invalidate();
+                        new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS AI")
+                                .setMessage(reply).setPositiveButton("Continue",null).show();
+                    });
+                } catch(Exception ex) {
+                    runOnUiThread(() -> {
+                        aiBusy=false; aiStatus="Connection error";
+                        aiReply=ex.getMessage()==null?"Unable to reach the AI service.":ex.getMessage();
+                        invalidate();
+                        new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS connection")
+                                .setMessage(aiReply+"\\n\\nCheck the Worker URL, deployment and GROQ_API_KEY secret.")
+                                .setPositiveButton("OK",null).show();
+                    });
+                } finally { if(connection!=null) connection.disconnect(); }
+            });
+        }
+
         private void showAiGuide() {
             new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS quick security guide")
                     .setMessage("I can provide built-in guidance while the cloud AI service is not connected.\n\nStart with: secure your accounts using unique passwords and multi-factor authentication; update your device; review app permissions; and avoid opening unexpected links or files.")
@@ -363,7 +470,9 @@ public class MainActivity extends Activity {
                 if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
                 if(selected==3 && y>225 && y<315){showUrlChecker();return true;}
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
-                if(selected==1 && y>330 && y<410){showAiGuide();return true;}
+                if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
+                if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
+                if(selected==1 && y>435 && y<490){showAiGuide();return true;}
                 return true;
             }
             return true;
