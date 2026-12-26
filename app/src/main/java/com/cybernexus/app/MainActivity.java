@@ -2,6 +2,16 @@ package com.cybernexus.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognizerIntent;
+import android.speech.RecognitionListener;
+import android.speech.SpeechRecognizer;
+import android.widget.Button;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -30,6 +40,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.net.URI;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -43,15 +54,26 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class MainActivity extends Activity {
+    private NexusView nexusView;
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         Window window = getWindow();
-        window.setStatusBarColor(Color.rgb(5, 11, 22));
-        window.setNavigationBarColor(Color.rgb(5, 11, 22));
-        setContentView(new NexusView());
+        window.setStatusBarColor(tone(8, 3, 8));
+        window.setNavigationBarColor(Color.rgb(8, 3, 8));
+        nexusView = new NexusView();
+        setContentView(nexusView);
     }
 
     private final class NexusView extends View {
+        private SpeechRecognizer speechRecognizer;
+        private final Handler voiceHandler = new Handler(Looper.getMainLooper());
+        private AlertDialog voiceDialog;
+        private TextView voiceStatusView;
+        private boolean voiceSessionActive = false;
+        private boolean voiceStandby = false;
+        private boolean listeningNow = false;
+        private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY"};
         private int selected = 0;
@@ -81,6 +103,13 @@ public class MainActivity extends Activity {
         }
 
         private float d(float v) { return v * density; }
+        private int tone(int r, int g, int b) {
+            int max = Math.max(r, Math.max(g, b));
+            int min = Math.min(r, Math.min(g, b));
+            if (max - min < 24) return Color.rgb(r, g, b);
+            int luminance = (r * 299 + g * 587 + b * 114) / 1000;
+            return Color.rgb(Math.min(255, luminance + 34), Math.min(112, luminance / 5), Math.min(132, luminance / 4));
+        }
         private void paint(int color, float width) {
             p.reset(); p.setAntiAlias(true); p.setColor(color); p.setStrokeWidth(d(width));
         }
@@ -92,9 +121,16 @@ public class MainActivity extends Activity {
             c.drawText(s, d(x), d(y), p);
         }
         private void panel(Canvas c, float l, float t, float r, float b, int fill) {
-            paint(fill, 1); p.setStyle(Paint.Style.FILL);
-            c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(16), d(16), p);
-            paint(Color.argb(90, 50, 205, 255), 1); p.setStyle(Paint.Style.STROKE);
+            paint(tone(45, 10, 18), 1);
+            p.setShadowLayer(d(9), 0, d(2), tone(220, 12, 38));
+            p.setStyle(Paint.Style.FILL);
+            RectF bounds = new RectF(d(l), d(t), d(r), d(b));
+            p.setShader(new LinearGradient(d(l), d(t), d(r), d(b),
+                    new int[]{tone(28, 8, 15), fill, tone(8, 3, 8)}, null, Shader.TileMode.CLAMP));
+            c.drawRoundRect(bounds, d(16), d(16), p);
+            p.setShader(null); p.clearShadowLayer();
+            paint(Color.argb(120, 255, 55, 85), 1); p.setStyle(Paint.Style.STROKE);
+            p.setShadowLayer(d(5), 0, 0, tone(255, 20, 55));
             c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(16), d(16), p);
             p.setStyle(Paint.Style.FILL);
         }
@@ -219,6 +255,7 @@ public class MainActivity extends Activity {
             panel(c,18,137,w-18,207,Color.argb(205,10,27,47));
             text(c,"ASSISTANT STATUS",32,162,9,Color.rgb(54,214,242),true);
             text(c,aiBusy?"NEXUS is thinking…":aiStatus,32,184,8,Color.WHITE,false);
+            text(c, voiceStandby ? "VOICE STANDBY" : (voiceSessionActive ? "VOICE SESSION ACTIVE" : "VOICE CONTROL READY"), w-160, 162, 7, Color.rgb(255,70,95), true);
             panel(c,18,220,w-18,294,Color.argb(205,10,27,47));
             text(c,"LATEST RESPONSE",32,246,9,Color.rgb(54,214,242),true);
             String preview=aiReply.length()>76?aiReply.substring(0,73)+"...":aiReply;
@@ -228,7 +265,7 @@ public class MainActivity extends Activity {
             panel(c,18,378,w-18,431,Color.argb(205,10,27,47));
             text(c,"CONFIGURE CLOUD CONNECTION",32,410,8,Color.rgb(54,214,242),true);
             panel(c,18,444,w-18,500,Color.argb(205,10,27,47));
-            text(c,"OFFLINE SECURITY CHECKLIST",32,475,8,Color.rgb(54,214,242),true);
+            text(c,"VOICE CONTROL  ·  TAP TO ACTIVATE",32,475,8,Color.rgb(54,214,242),true);
         }
 
         private void drawNetwork(Canvas c, float w, float h) {
@@ -526,6 +563,180 @@ public class MainActivity extends Activity {
             });
         }
 
+
+        private void showVoiceControl() {
+            if (!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Voice recognition unavailable")
+                        .setMessage("This Android device does not currently provide a speech-recognition service.")
+                        .setPositiveButton("OK", null).show();
+                return;
+            }
+            LinearLayout layout = new LinearLayout(MainActivity.this);
+            layout.setOrientation(LinearLayout.VERTICAL);
+            int pad = (int) d(18);
+            layout.setPadding(pad, pad, pad, pad);
+            TextView intro = new TextView(MainActivity.this);
+            intro.setText("Speak naturally. Say “Stand by, Nexus” to pause commands, or “Wake up, Nexus” to resume.\n\nListening works while this voice panel is open and the app is active.");
+            intro.setTextSize(14);
+            intro.setTextColor(Color.WHITE);
+            layout.addView(intro);
+            voiceStatusView = new TextView(MainActivity.this);
+            voiceStatusView.setText("Preparing microphone…");
+            voiceStatusView.setTextSize(13);
+            voiceStatusView.setTextColor(Color.rgb(255, 70, 95));
+            voiceStatusView.setPadding(0, (int)d(18), 0, (int)d(18));
+            layout.addView(voiceStatusView);
+            Button stop = new Button(MainActivity.this);
+            stop.setText("STOP VOICE CONTROL");
+            layout.addView(stop, new LinearLayout.LayoutParams(-1, -2));
+            voiceDialog = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("NEXUS · VOICE LINK")
+                    .setView(layout).create();
+            stop.setOnClickListener(v -> {
+                stopVoiceSession();
+                if (voiceDialog != null) voiceDialog.dismiss();
+            });
+            voiceSessionActive = true;
+            voiceStandby = false;
+            voiceDialog.setOnDismissListener(v -> stopVoiceSession());
+            voiceDialog.show();
+            if (Build.VERSION.SDK_INT >= 23 &&
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, RECORD_AUDIO_REQUEST);
+            } else {
+                beginVoiceRecognition();
+            }
+            invalidate();
+        }
+
+        private void beginVoiceRecognition() {
+            if (!voiceSessionActive) return;
+            try {
+                if (speechRecognizer == null) {
+                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                    speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                        @Override public void onReadyForSpeech(Bundle params) {
+                            listeningNow = true;
+                            updateVoiceStatus(voiceStandby
+                                    ? "STANDBY · SAY “WAKE UP NEXUS”"
+                                    : "LISTENING · SPEAK A COMMAND");
+                        }
+                        @Override public void onBeginningOfSpeech() {
+                            updateVoiceStatus(voiceStandby ? "STANDBY · HEARING WAKE PHRASE" : "HEARING YOU…");
+                        }
+                        @Override public void onRmsChanged(float rmsdB) {}
+                        @Override public void onBufferReceived(byte[] buffer) {}
+                        @Override public void onEndOfSpeech() { listeningNow = false; }
+                        @Override public void onError(int error) {
+                            listeningNow = false;
+                            if (!voiceSessionActive) return;
+                            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                                updateVoiceStatus("MICROPHONE PERMISSION REQUIRED");
+                                return;
+                            }
+                            voiceHandler.postDelayed(() -> beginVoiceRecognition(), 650);
+                        }
+                        @Override public void onResults(Bundle results) {
+                            listeningNow = false;
+                            ArrayList<String> matches = results == null ? null :
+                                    results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                            if (matches != null && !matches.isEmpty()) processVoiceCommand(matches.get(0));
+                            if (voiceSessionActive) voiceHandler.postDelayed(() -> beginVoiceRecognition(), 450);
+                        }
+                        @Override public void onPartialResults(Bundle partialResults) {}
+                        @Override public void onEvent(int eventType, Bundle params) {}
+                    });
+                }
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                speechRecognizer.startListening(intent);
+            } catch (Exception ex) {
+                updateVoiceStatus("VOICE SERVICE ERROR · " + ex.getMessage());
+                voiceHandler.postDelayed(() -> {
+                    if (voiceSessionActive && !listeningNow) beginVoiceRecognition();
+                }, 1200);
+            }
+        }
+
+        private String normaliseVoice(String value) {
+            return value == null ? "" : value.toLowerCase(Locale.ROOT)
+                    .replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        }
+
+        private boolean isStandbyPhrase(String phrase) {
+            return phrase.contains("stand by nexus") || phrase.contains("nexus stand by")
+                    || phrase.contains("nexus go on standby") || phrase.contains("enter standby mode")
+                    || phrase.contains("take a break nexus") || phrase.contains("nexus go quiet")
+                    || phrase.contains("power down your voice nexus");
+        }
+
+        private boolean isWakePhrase(String phrase) {
+            return phrase.contains("wake up nexus") || phrase.contains("nexus come back online")
+                    || phrase.contains("resume operations") || phrase.contains("are you there nexus")
+                    || phrase.contains("nexus report for duty") || phrase.contains("return to active mode")
+                    || phrase.equals("online nexus");
+        }
+
+        private void processVoiceCommand(String spoken) {
+            String phrase = normaliseVoice(spoken);
+            if (phrase.isEmpty()) return;
+            if (voiceStandby) {
+                if (isWakePhrase(phrase)) {
+                    voiceStandby = false;
+                    updateVoiceStatus("ONLINE · READY FOR COMMANDS");
+                    speakReply("Online and ready, Sir. At your service.");
+                }
+                invalidate();
+                return;
+            }
+            if (isStandbyPhrase(phrase)) {
+                voiceStandby = true;
+                updateVoiceStatus("STANDBY · SAY “WAKE UP NEXUS”");
+                speakReply("Understood, Sir. Entering standby mode. I'll be waiting for your return.");
+                invalidate();
+                return;
+            }
+            String command = phrase;
+            String[] wakePrefixes = {"hey nexus ", "okay nexus ", "ok nexus ", "nexus "};
+            for (String prefix : wakePrefixes) {
+                if (command.startsWith(prefix)) {
+                    command = command.substring(prefix.length()).trim();
+                    break;
+                }
+            }
+            if (!command.isEmpty()) sendAiMessage(command);
+        }
+
+        private void updateVoiceStatus(String message) {
+            if (voiceStatusView != null) voiceStatusView.setText(message);
+        }
+
+        private void stopVoiceSession() {
+            voiceSessionActive = false;
+            voiceStandby = false;
+            listeningNow = false;
+            voiceHandler.removeCallbacksAndMessages(null);
+            if (speechRecognizer != null) {
+                try { speechRecognizer.cancel(); speechRecognizer.destroy(); }
+                catch (Exception ignored) {}
+                speechRecognizer = null;
+            }
+            updateVoiceStatus("VOICE CONTROL STOPPED");
+            invalidate();
+        }
+
+        void pauseVoiceSession() {
+            if (voiceSessionActive) stopVoiceSession();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stopVoiceSession();
+            super.onDetachedFromWindow();
+        }
+
         private void showAiGuide() {
             new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS quick security guide")
                     .setMessage("I can provide built-in guidance while the cloud AI service is not connected.\n\nStart with: secure your accounts using unique passwords and multi-factor authentication; update your device; review app permissions; and avoid opening unexpected links or files.")
@@ -550,10 +761,26 @@ public class MainActivity extends Activity {
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
                 if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
                 if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
-                if(selected==1 && y>=444 && y<505){showAiGuide();return true;}
+                if(selected==1 && y>=444 && y<505){showVoiceControl();return true;}
                 return true;
             }
             return true;
         }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 731 && nexusView != null) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                nexusView.beginVoiceRecognition();
+            } else {
+                nexusView.updateVoiceStatus("MICROPHONE PERMISSION DENIED");
+            }
+        }
+    }
+
+    @Override protected void onPause() {
+        if (nexusView != null) nexusView.pauseVoiceSession();
+        super.onPause();
     }
 }
