@@ -510,11 +510,40 @@ public class MainActivity extends Activity {
                         .setNegativeButton("Later",null)
                         .setPositiveButton("Configure",(dialog,which)->configureAiEndpoint()).show(); return;
             }
-            final EditText input=new EditText(MainActivity.this);
-            input.setHint("Ask a cybersecurity question…"); input.setMinLines(2); input.setGravity(Gravity.TOP);
-            new AlertDialog.Builder(MainActivity.this).setTitle("Chat with NEXUS")
-                    .setView(input).setNegativeButton("Cancel",null)
-                    .setPositiveButton("Send",(dialog,which)->sendAiMessage(input.getText().toString().trim())).show();
+            LinearLayout shell=new LinearLayout(MainActivity.this);
+            shell.setOrientation(LinearLayout.VERTICAL);
+            shell.setPadding((int)d(18),(int)d(18),(int)d(18),(int)d(16));
+            shell.setBackground(nexusSurface(Color.rgb(9,4,10),Color.rgb(150,22,48)));
+            shell.addView(nexusLabel("CYBERNEXUS  /  PRIVATE AI CHANNEL",9,Color.rgb(255,75,105),true));
+            TextView heading=nexusLabel("NEXUS  //  CHAT",21,Color.WHITE,true);
+            heading.setPadding(0,(int)d(5),0,(int)d(3)); shell.addView(heading);
+            shell.addView(nexusLabel("SECURE SESSION  ·  GROQ INTELLIGENCE",8,Color.rgb(190,105,124),true));
+            TextView transcript=nexusLabel("",13,Color.rgb(238,229,233),false);
+            transcript.setPadding((int)d(13),(int)d(13),(int)d(13),(int)d(13));
+            transcript.setBackground(nexusSurface(Color.rgb(20,8,16),Color.rgb(82,25,43)));
+            StringBuilder history=new StringBuilder();
+            synchronized(aiMessages){for(JSONObject item:aiMessages){history.append(item.optString("role","").equals("user")?"YOU  ›  ":"NEXUS  ›  ").append(item.optString("content","")).append("\n\n");}}
+            transcript.setText(history.length()==0?"NEXUS CORE ONLINE\n\nYour secure conversation starts here, Sir.":history.toString().trim());
+            ScrollView scroll=new ScrollView(MainActivity.this);scroll.setFillViewport(true);
+            scroll.addView(transcript,new ScrollView.LayoutParams(-1,-2));
+            LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1f);
+            scrollLp.topMargin=(int)d(15);scrollLp.bottomMargin=(int)d(12);shell.addView(scroll,scrollLp);
+            EditText input=new EditText(MainActivity.this);
+            input.setMinLines(2);input.setMaxLines(4);input.setTextColor(Color.WHITE);
+            input.setHintTextColor(Color.rgb(145,105,120));input.setHint("Transmit a message to NEXUS…");
+            input.setTextSize(14);input.setPadding((int)d(13),(int)d(10),(int)d(13),(int)d(10));
+            input.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            shell.addView(input,new LinearLayout.LayoutParams(-1,-2));
+            Button send=new Button(MainActivity.this);send.setText("TRANSMIT  ↗");
+            send.setTextColor(Color.WHITE);send.setAllCaps(false);send.setTextSize(13);
+            send.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
+            LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(-1,(int)d(48));
+            sendLp.topMargin=(int)d(10);shell.addView(send,sendLp);
+            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).create();
+            dialog.setView(shell,0,0,0,0);
+            send.setOnClickListener(v->{String message=input.getText().toString().trim();if(message.isEmpty()){input.setError("Enter a message");return;}input.setText("");sendAiMessage(message);transcript.append("\n\nYOU  ›  "+message+"\n\nNEXUS  ›  PROCESSING TRANSMISSION…");scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+            dialog.show();
+            if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.78));}
         }
 
         private void sendAiMessage(String message) {
@@ -642,47 +671,36 @@ public class MainActivity extends Activity {
 
 
         private void showVoiceControl() {
-            if (!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)) {
-                new AlertDialog.Builder(MainActivity.this).setTitle("Voice recognition unavailable")
-                        .setMessage("This Android device does not currently provide a speech-recognition service.")
-                        .setPositiveButton("OK", null).show();
-                return;
-            }
-            LinearLayout layout = new LinearLayout(MainActivity.this);
-            layout.setOrientation(LinearLayout.VERTICAL);
-            int pad = (int) d(18);
-            layout.setPadding(pad, pad, pad, pad);
-            TextView intro = new TextView(MainActivity.this);
-            intro.setText("Speak naturally. Say “Stand by, Nexus” to pause commands, or “Wake up, Nexus” to resume.\n\nListening works while this voice panel is open and the app is active.");
-            intro.setTextSize(14);
-            intro.setTextColor(Color.WHITE);
-            layout.addView(intro);
-            voiceStatusView = new TextView(MainActivity.this);
-            voiceStatusView.setText("Preparing microphone…");
-            voiceStatusView.setTextSize(13);
-            voiceStatusView.setTextColor(tone(255, 70, 95));
-            voiceStatusView.setPadding(0, (int)d(18), 0, (int)d(18));
-            layout.addView(voiceStatusView);
-            Button stop = new Button(MainActivity.this);
-            stop.setText("STOP VOICE CONTROL");
-            layout.addView(stop, new LinearLayout.LayoutParams(-1, -2));
-            voiceDialog = new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("NEXUS · VOICE LINK")
-                    .setView(layout).create();
-            stop.setOnClickListener(v -> {
-                stopVoiceSession();
-                if (voiceDialog != null) voiceDialog.dismiss();
-            });
-            voiceSessionActive = true;
-            voiceStandby = false;
-            voiceDialog.setOnDismissListener(v -> stopVoiceSession());
-            voiceDialog.show();
-            if (Build.VERSION.SDK_INT >= 23 &&
-                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, RECORD_AUDIO_REQUEST);
-            } else {
-                beginVoiceRecognition();
-            }
+            if(!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)){showNexusMessage("VOICE SERVICE OFFLINE","This Android device does not currently provide a speech-recognition service.","CLOSE");return;}
+            LinearLayout layout=new LinearLayout(MainActivity.this);layout.setOrientation(LinearLayout.VERTICAL);
+            layout.setGravity(Gravity.CENTER_HORIZONTAL);int pad=(int)d(20);layout.setPadding(pad,pad,pad,pad);
+            layout.setBackground(nexusSurface(Color.rgb(9,4,10),Color.rgb(150,22,48)));
+            layout.addView(nexusLabel("CYBERNEXUS  /  AUDIO SUBSYSTEM",9,Color.rgb(255,75,105),true));
+            TextView heading=nexusLabel("VOICE INTERFACE",21,Color.WHITE,true);
+            heading.setPadding(0,(int)d(5),0,(int)d(3));layout.addView(heading);
+            layout.addView(nexusLabel("NEURAL VOICE LINK  ·  MICROPHONE INPUT",8,Color.rgb(190,105,124),true));
+            View orb=new View(MainActivity.this){
+                private final Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);
+                @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float cx=getWidth()/2f,cy=getHeight()/2f;float pulse=(float)(.5+.5*Math.sin(System.currentTimeMillis()/360.0));float radius=Math.min(getWidth(),getHeight())*.27f;
+                    glow.setShader(new RadialGradient(cx,cy,radius*2.5f,new int[]{Color.argb(85,255,35,75),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));canvas.drawCircle(cx,cy,radius*2.5f,glow);glow.setShader(null);
+                    glow.setStyle(Paint.Style.STROKE);glow.setStrokeWidth(d(1.3f));glow.setColor(Color.argb(100+(int)(pulse*100),255,55,90));canvas.drawCircle(cx,cy,radius*(1.35f+pulse*.08f),glow);
+                    glow.setStyle(Paint.Style.FILL);glow.setShader(new RadialGradient(cx-radius*.25f,cy-radius*.3f,radius,new int[]{Color.rgb(105,12,38),Color.rgb(22,5,15),Color.rgb(7,3,8)},null,Shader.TileMode.CLAMP));canvas.drawCircle(cx,cy,radius*.91f,glow);glow.setShader(null);
+                    glow.setColor(Color.WHITE);glow.setTextAlign(Paint.Align.CENTER);glow.setTextSize(d(25));glow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);canvas.drawText("N",cx,cy+d(9),glow);postInvalidateDelayed(70);}
+            };
+            LinearLayout.LayoutParams orbLp=new LinearLayout.LayoutParams((int)d(190),(int)d(170));orbLp.topMargin=(int)d(12);layout.addView(orb,orbLp);
+            layout.addView(nexusLabel("VOICE COMMAND SYSTEM  /  FOREGROUND SESSION",8,Color.rgb(255,90,115),true));
+            voiceStatusView=nexusLabel("INITIALISING MICROPHONE LINK…",11,Color.WHITE,true);
+            voiceStatusView.setGravity(Gravity.CENTER);voiceStatusView.setPadding(0,(int)d(15),0,(int)d(15));layout.addView(voiceStatusView,new LinearLayout.LayoutParams(-1,-2));
+            TextView commands=nexusLabel("SAY  “STAND BY, NEXUS”  TO PAUSE\nSAY  “WAKE UP, NEXUS”  TO RESUME",10,Color.rgb(190,155,166),true);
+            commands.setGravity(Gravity.CENTER);commands.setPadding(0,(int)d(5),0,(int)d(15));layout.addView(commands);
+            Button stop=new Button(MainActivity.this);stop.setText("DISCONNECT VOICE LINK");stop.setTextColor(Color.WHITE);stop.setAllCaps(false);
+            stop.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
+            layout.addView(stop,new LinearLayout.LayoutParams(-1,(int)d(48)));
+            voiceDialog=new AlertDialog.Builder(MainActivity.this).create();voiceDialog.setView(layout,0,0,0,0);
+            stop.setOnClickListener(v->{stopVoiceSession();if(voiceDialog!=null)voiceDialog.dismiss();});
+            voiceSessionActive=true;voiceStandby=false;voiceDialog.setOnDismissListener(v->stopVoiceSession());voiceDialog.show();
+            if(voiceDialog.getWindow()!=null){voiceDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);voiceDialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.92),(int)(getResources().getDisplayMetrics().heightPixels*.72));}
+            if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},RECORD_AUDIO_REQUEST);else beginVoiceRecognition();
             invalidate();
         }
 
