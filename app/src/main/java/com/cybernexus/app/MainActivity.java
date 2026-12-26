@@ -103,6 +103,10 @@ public class MainActivity extends Activity {
         }
 
         private float d(float v) { return v * density; }
+        private int shade(int a, int r, int g, int b) {
+            int color = tone(r, g, b);
+            return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
+        }
         private int tone(int r, int g, int b) {
             int max = Math.max(r, Math.max(g, b));
             int min = Math.min(r, Math.min(g, b));
@@ -129,7 +133,7 @@ public class MainActivity extends Activity {
                     new int[]{tone(28, 8, 15), fill, tone(8, 3, 8)}, null, Shader.TileMode.CLAMP));
             c.drawRoundRect(bounds, d(16), d(16), p);
             p.setShader(null); p.clearShadowLayer();
-            paint(Color.argb(120, 255, 55, 85), 1); p.setStyle(Paint.Style.STROKE);
+            paint(shade(120, 255, 55, 85), 1); p.setStyle(Paint.Style.STROKE);
             p.setShadowLayer(d(5), 0, 0, tone(255, 20, 55));
             c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(16), d(16), p);
             p.setStyle(Paint.Style.FILL);
@@ -178,19 +182,19 @@ public class MainActivity extends Activity {
             float w = getWidth() / density, h = getHeight() / density;
             long now = System.currentTimeMillis();
             float pulse = (float)(0.5 + 0.5 * Math.sin((now - start) / 650.0));
-            paint(Color.rgb(5, 11, 22), 1);
+            paint(tone(5, 11, 22), 1);
             p.setShader(new LinearGradient(0, 0, 0, getHeight(),
-                    new int[]{Color.rgb(8, 20, 39), Color.rgb(4, 9, 19)}, null, Shader.TileMode.CLAMP));
+                    new int[]{tone(8, 20, 39), tone(4, 9, 19)}, null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, getWidth(), getHeight(), p); p.setShader(null);
-            for (int x = 0; x < w; x += 24) line(canvas, x, 0, x, h, Color.argb(13, 50, 170, 220), .5f);
-            for (int y = 0; y < h; y += 24) line(canvas, 0, y, w, y, Color.argb(13, 50, 170, 220), .5f);
+            for (int x = 0; x < w; x += 24) line(canvas, x, 0, x, h, shade(13, 50, 170, 220), .5f);
+            for (int y = 0; y < h; y += 24) line(canvas, 0, y, w, y, shade(13, 50, 170, 220), .5f);
 
             text(canvas, "CYBER", 18, 34, 19, Color.WHITE, true);
-            text(canvas, "NEXUS", 76, 34, 19, Color.rgb(34, 211, 238), true);
-            text(canvas, "SECURITY COMMAND CENTRE", 19, 51, 7, Color.rgb(118, 153, 184), true);
-            paint(Color.rgb(35, 220, 157), 1); canvas.drawCircle(d(w - 22), d(25), d(3.5f), p);
-            text(canvas, "SYSTEM ONLINE", w - 106, 29, 8, Color.rgb(91, 220, 180), true);
-            line(canvas, 16, 63, w - 16, 63, Color.argb(65, 54, 180, 220), 1);
+            text(canvas, "NEXUS", 76, 34, 19, tone(34, 211, 238), true);
+            text(canvas, "SECURITY COMMAND CENTRE", 19, 51, 7, tone(118, 153, 184), true);
+            paint(tone(35, 220, 157), 1); canvas.drawCircle(d(w - 22), d(25), d(3.5f), p);
+            text(canvas, "SYSTEM ONLINE", w - 106, 29, 8, tone(91, 220, 180), true);
+            line(canvas, 16, 63, w - 16, 63, shade(65, 54, 180, 220), 1);
 
             if (selected == 0) drawCommand(canvas, w, h, pulse, now);
             else if (selected == 1) drawAi(canvas, w, h);
@@ -203,19 +207,19 @@ public class MainActivity extends Activity {
         }
 
         private void drawCommand(Canvas c, float w, float h, float pulse, long now) {
-            text(c, "GLOBAL SECURITY OVERVIEW", 18, 83, 9, Color.rgb(135, 174, 204), true);
-            text(c, "Live device connectivity at a glance.", 18, 98, 8, Color.rgb(95, 126, 154), false);
+            text(c, "GLOBAL SECURITY OVERVIEW", 18, 83, 9, tone(135, 174, 204), true);
+            text(c, "Live device connectivity at a glance.", 18, 98, 8, tone(95, 126, 154), false);
             float cx = w / 2f, cy = Math.min(220, h * .285f), radius = Math.min(91, w * .255f);
-            paint(Color.argb((int)(18 + pulse * 16), 22, 183, 255), 1);
+            paint(shade((int)(18 + pulse * 16), 22, 183, 255), 1);
             p.setShader(new RadialGradient(d(cx), d(cy), d(radius * 1.6f),
-                    new int[]{Color.argb(80, 0, 180, 255), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
+                    new int[]{shade(80, 0, 180, 255), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
             c.drawCircle(d(cx), d(cy), d(radius * 1.6f), p); p.setShader(null);
-            paint(Color.argb(190, 14, 74, 111), 1);
+            paint(shade(190, 14, 74, 111), 1);
             p.setShader(new RadialGradient(d(cx - radius * .25f), d(cy - radius * .3f), d(radius * 1.3f),
-                    new int[]{Color.rgb(20, 100, 145), Color.rgb(7, 30, 57), Color.rgb(3, 13, 28)},
+                    new int[]{tone(20, 100, 145), tone(7, 30, 57), tone(3, 13, 28)},
                     new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
             c.drawCircle(d(cx), d(cy), d(radius), p); p.setShader(null);
-            paint(Color.argb(210, 35, 205, 255), 1.1f); p.setStyle(Paint.Style.STROKE);
+            paint(shade(210, 35, 205, 255), 1.1f); p.setStyle(Paint.Style.STROKE);
             c.drawCircle(d(cx), d(cy), d(radius), p);
             c.drawOval(new RectF(d(cx-radius), d(cy-radius*.34f), d(cx+radius), d(cy+radius*.34f)), p);
             c.drawOval(new RectF(d(cx-radius*.42f), d(cy-radius), d(cx+radius*.42f), d(cy+radius)), p);
@@ -224,84 +228,84 @@ public class MainActivity extends Activity {
             float a = (now - start) / 950f;
             float ox = cx + (float)Math.cos(a) * radius * 1.22f;
             float oy = cy + (float)Math.sin(a) * radius * .48f;
-            paint(Color.argb(110, 30, 210, 255), 1); p.setStyle(Paint.Style.STROKE);
+            paint(shade(110, 30, 210, 255), 1); p.setStyle(Paint.Style.STROKE);
             c.drawOval(new RectF(d(cx-radius*1.22f), d(cy-radius*.48f), d(cx+radius*1.22f), d(cy+radius*.48f)), p);
             p.setStyle(Paint.Style.FILL);
-            paint(Color.rgb(111, 238, 255), 1); c.drawCircle(d(ox), d(oy), d(3.2f), p);
+            paint(tone(111, 238, 255), 1); c.drawCircle(d(ox), d(oy), d(3.2f), p);
             text(c, "NEXUS CORE", cx - 27, cy + 4, 8, Color.WHITE, true);
-            text(c, "DEVICE TELEMETRY", cx - 34, cy + 17, 6, Color.rgb(92, 207, 239), true);
+            text(c, "DEVICE TELEMETRY", cx - 34, cy + 17, 6, tone(92, 207, 239), true);
 
             float cardTop = Math.min(cy + radius + 22, h - 174);
             float gap = 9, cardW = (w - 36 - gap * 2) / 3;
             String[] labels = {"NETWORK", "THREATS", "PROTECTION"};
             String[] values = {networkType, "LOCAL CHECK", "DEVICE"};
-            int[] colors = {internetValidated ? Color.rgb(46,211,245) : Color.rgb(255,183,77),
-                    Color.rgb(255,183,77), Color.rgb(64,225,167)};
+            int[] colors = {internetValidated ? tone(46,211,245) : tone(255,183,77),
+                    tone(255,183,77), tone(64,225,167)};
             for (int i=0;i<3;i++) {
                 float x = 18 + i * (cardW + gap);
-                panel(c, x, cardTop, x + cardW, cardTop + 57, Color.argb(205, 10, 27, 47));
-                text(c, labels[i], x + 8, cardTop + 17, 7, Color.rgb(128, 163, 190), true);
+                panel(c, x, cardTop, x + cardW, cardTop + 57, shade(205, 10, 27, 47));
+                text(c, labels[i], x + 8, cardTop + 17, 7, tone(128, 163, 190), true);
                 text(c, values[i], x + 8, cardTop + 38, cardW < 100 ? 7 : 8, colors[i], true);
             }
             float infoY = cardTop + 70;
-            panel(c, 18, infoY, w - 18, infoY + 43, Color.argb(170, 9, 24, 42));
-            text(c, "NETWORK STATUS", 30, infoY + 16, 7, Color.rgb(113, 153, 184), true);
+            panel(c, 18, infoY, w - 18, infoY + 43, shade(170, 9, 24, 42));
+            text(c, "NETWORK STATUS", 30, infoY + 16, 7, tone(113, 153, 184), true);
             text(c, internetValidated ? "Internet connection validated" : networkSummary, 30, infoY + 31, 8, Color.WHITE, false);
         }
 
         private void drawAi(Canvas c, float w, float h) {
             text(c, "NEXUS AI", 18, 91, 17, Color.WHITE, true);
-            text(c, "Your cybersecurity assistant", 18, 110, 9, Color.rgb(120,161,190), false);
-            panel(c,18,137,w-18,207,Color.argb(205,10,27,47));
-            text(c,"ASSISTANT STATUS",32,162,9,Color.rgb(54,214,242),true);
+            text(c, "Your cybersecurity assistant", 18, 110, 9, tone(120,161,190), false);
+            panel(c,18,137,w-18,207,shade(205,10,27,47));
+            text(c,"ASSISTANT STATUS",32,162,9,tone(54,214,242),true);
             text(c,aiBusy?"NEXUS is thinking…":aiStatus,32,184,8,Color.WHITE,false);
-            text(c, voiceStandby ? "VOICE STANDBY" : (voiceSessionActive ? "VOICE SESSION ACTIVE" : "VOICE CONTROL READY"), w-160, 162, 7, Color.rgb(255,70,95), true);
-            panel(c,18,220,w-18,294,Color.argb(205,10,27,47));
-            text(c,"LATEST RESPONSE",32,246,9,Color.rgb(54,214,242),true);
+            text(c, voiceStandby ? "VOICE STANDBY" : (voiceSessionActive ? "VOICE SESSION ACTIVE" : "VOICE CONTROL READY"), w-160, 162, 7, tone(255,70,95), true);
+            panel(c,18,220,w-18,294,shade(205,10,27,47));
+            text(c,"LATEST RESPONSE",32,246,9,tone(54,214,242),true);
             String preview=aiReply.length()>76?aiReply.substring(0,73)+"...":aiReply;
             text(c,preview,32,269,7,Color.WHITE,false);
-            panel(c,18,307,w-18,365,Color.argb(205,10,42,58));
-            text(c,"CHAT WITH NEXUS AI",32,341,9,Color.rgb(54,214,242),true);
-            panel(c,18,378,w-18,431,Color.argb(205,10,27,47));
-            text(c,"CONFIGURE CLOUD CONNECTION",32,410,8,Color.rgb(54,214,242),true);
-            panel(c,18,444,w-18,500,Color.argb(205,10,27,47));
-            text(c,"VOICE CONTROL  ·  TAP TO ACTIVATE",32,475,8,Color.rgb(54,214,242),true);
+            panel(c,18,307,w-18,365,shade(205,10,42,58));
+            text(c,"CHAT WITH NEXUS AI",32,341,9,tone(54,214,242),true);
+            panel(c,18,378,w-18,431,shade(205,10,27,47));
+            text(c,"CONFIGURE CLOUD CONNECTION",32,410,8,tone(54,214,242),true);
+            panel(c,18,444,w-18,500,shade(205,10,27,47));
+            text(c,"VOICE CONTROL  ·  TAP TO ACTIVATE",32,475,8,tone(54,214,242),true);
         }
 
         private void drawNetwork(Canvas c, float w, float h) {
             text(c, "NETWORK DIAGNOSTICS", 18, 91, 15, Color.WHITE, true);
-            text(c, "Read-only status from this Android device", 18, 110, 8, Color.rgb(120,161,190), false);
+            text(c, "Read-only status from this Android device", 18, 110, 8, tone(120,161,190), false);
             float y=132;
             String[] labels={"CONNECTION TYPE","INTERNET STATUS","LOCAL IP ADDRESS","NETWORK SUMMARY"};
             String[] values={networkType,internetValidated?"VALIDATED":"NOT VALIDATED",networkAddress,networkSummary};
             for(int i=0;i<labels.length;i++){
-                panel(c,18,y,w-18,y+58,Color.argb(205,10,27,47));
-                text(c,labels[i],31,y+20,7,Color.rgb(54,214,242),true);
+                panel(c,18,y,w-18,y+58,shade(205,10,27,47));
+                text(c,labels[i],31,y+20,7,tone(54,214,242),true);
                 text(c,values[i],31,y+40,8,Color.WHITE,false);
                 y+=69;
             }
-            panel(c,18,y+2,w-18,y+56,Color.argb(205,10,42,58));
-            text(c,"TAP HERE TO REFRESH",31,y+34,9,Color.rgb(54,214,242),true);
-            text(c,"No port scans or device probing are performed.",18,y+75,7,Color.rgb(120,161,190),false);
+            panel(c,18,y+2,w-18,y+56,shade(205,10,42,58));
+            text(c,"TAP HERE TO REFRESH",31,y+34,9,tone(54,214,242),true);
+            text(c,"No port scans or device probing are performed.",18,y+75,7,tone(120,161,190),false);
         }
 
         private void drawThreat(Canvas c, float w, float h) {
             text(c,"THREAT INTELLIGENCE",18,91,15,Color.WHITE,true);
-            text(c,"Offline URL structure checker",18,110,8,Color.rgb(120,161,190),false);
-            panel(c,18,137,w-18,222,Color.argb(205,10,27,47));
-            text(c,"URL SAFETY CHECK",32,165,9,Color.rgb(54,214,242),true);
+            text(c,"Offline URL structure checker",18,110,8,tone(120,161,190),false);
+            panel(c,18,137,w-18,222,shade(205,10,27,47));
+            text(c,"URL SAFETY CHECK",32,165,9,tone(54,214,242),true);
             text(c,"Tap the panel below to inspect a URL.",32,188,8,Color.WHITE,false);
-            panel(c,18,238,w-18,306,Color.argb(205,10,42,58));
-            text(c,"ANALYSE A URL",32,278,10,Color.rgb(54,214,242),true);
-            panel(c,18,323,w-18,391,Color.argb(205,10,27,47));
-            text(c,"LAST RESULT",32,349,8,Color.rgb(54,214,242),true);
+            panel(c,18,238,w-18,306,shade(205,10,42,58));
+            text(c,"ANALYSE A URL",32,278,10,tone(54,214,242),true);
+            panel(c,18,323,w-18,391,shade(205,10,27,47));
+            text(c,"LAST RESULT",32,349,8,tone(54,214,242),true);
             text(c,threatResult,32,371,7,Color.WHITE,false);
-            text(c,"Local heuristic only; not a reputation lookup.",18,416,7,Color.rgb(120,161,190),false);
+            text(c,"Local heuristic only; not a reputation lookup.",18,416,7,tone(120,161,190),false);
         }
 
         private void drawAcademy(Canvas c, float w, float h) {
             text(c,"CYBER ACADEMY",18,91,16,Color.WHITE,true);
-            text(c,"Choose a lesson to open its learning notes",18,110,8,Color.rgb(120,161,190),false);
+            text(c,"Choose a lesson to open its learning notes",18,110,8,tone(120,161,190),false);
             String[][] lessons={
                 {"01  PASSWORD SECURITY","Passphrases, password managers and MFA"},
                 {"02  PHISHING AWARENESS","Recognise suspicious messages and links"},
@@ -310,23 +314,23 @@ public class MainActivity extends Activity {
             };
             float y=137;
             for(int i=0;i<lessons.length;i++){
-                panel(c,18,y,w-18,y+65,Color.argb(205,10,27,47));
-                text(c,lessons[i][0],31,y+25,8,Color.rgb(54,214,242),true);
+                panel(c,18,y,w-18,y+65,shade(205,10,27,47));
+                text(c,lessons[i][0],31,y+25,8,tone(54,214,242),true);
                 text(c,lessons[i][1],31,y+45,7,Color.WHITE,false);
                 y+=76;
             }
-            text(c,"Tap any lesson to study.",18,y+3,7,Color.rgb(120,161,190),false);
+            text(c,"Tap any lesson to study.",18,y+3,7,tone(120,161,190),false);
         }
 
         private void drawNavigation(Canvas c, float w, float h) {
             float top = h - 66;
-            paint(Color.argb(245,5,14,27),1); c.drawRect(0,d(top),getWidth(),getHeight(),p);
-            line(c,0,top,w,top,Color.argb(90,40,180,225),1);
+            paint(shade(245,5,14,27),1); c.drawRect(0,d(top),getWidth(),getHeight(),p);
+            line(c,0,top,w,top,shade(90,40,180,225),1);
             float itemW=w/tabs.length;
             for(int i=0;i<tabs.length;i++){
                 float x=itemW*i+itemW/2;
-                int col=i==selected?Color.rgb(49,218,245):Color.rgb(100,130,155);
-                if(i==selected){paint(Color.argb(35,25,190,245),1);c.drawRoundRect(new RectF(d(itemW*i+5),d(top+7),d(itemW*(i+1)-5),d(h-5)),d(10),d(10),p);}
+                int col=i==selected?tone(49,218,245):tone(100,130,155);
+                if(i==selected){paint(shade(35,25,190,245),1);c.drawRoundRect(new RectF(d(itemW*i+5),d(top+7),d(itemW*(i+1)-5),d(h-5)),d(10),d(10),p);}
                 text(c,new String[]{"⌂","✧","⌁","◇","▤"}[i],x-5,top+27,15,col,true);
                 String label=tabs[i];float size=label.length()>8?5.5f:6.5f;
                 paint(col,1);p.setTextSize(d(size));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -583,7 +587,7 @@ public class MainActivity extends Activity {
             voiceStatusView = new TextView(MainActivity.this);
             voiceStatusView.setText("Preparing microphone…");
             voiceStatusView.setTextSize(13);
-            voiceStatusView.setTextColor(Color.rgb(255, 70, 95));
+            voiceStatusView.setTextColor(tone(255, 70, 95));
             voiceStatusView.setPadding(0, (int)d(18), 0, (int)d(18));
             layout.addView(voiceStatusView);
             Button stop = new Button(MainActivity.this);
