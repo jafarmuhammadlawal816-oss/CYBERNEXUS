@@ -1,19 +1,34 @@
 package com.cybernexus.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.LinkProperties;
 import android.os.Bundle;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
@@ -21,7 +36,6 @@ public class MainActivity extends Activity {
         Window window = getWindow();
         window.setStatusBarColor(Color.rgb(5, 11, 22));
         window.setNavigationBarColor(Color.rgb(5, 11, 22));
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(new NexusView());
     }
 
@@ -32,11 +46,19 @@ public class MainActivity extends Activity {
         private long start = System.currentTimeMillis();
         private float density;
         private float downX, downY;
+        private String networkSummary = "Checking connection…";
+        private String networkType = "UNKNOWN";
+        private String networkAddress = "Not available";
+        private boolean internetValidated = false;
+        private long lastNetworkCheck = 0;
+        private int lessonIndex = -1;
+        private String threatResult = "No URL checked yet";
 
         NexusView() {
             super(MainActivity.this);
             density = getResources().getDisplayMetrics().density;
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            refreshNetwork();
         }
 
         private float d(float v) { return v * density; }
@@ -44,7 +66,8 @@ public class MainActivity extends Activity {
             p.reset(); p.setAntiAlias(true); p.setColor(color); p.setStrokeWidth(d(width));
         }
         private void text(Canvas c, String s, float x, float y, float size, int color, boolean bold) {
-            paint(color, 1); p.setTextSize(d(size));
+            paint(color, 1);
+            p.setTextSize(d(size));
             p.setTypeface(bold ? android.graphics.Typeface.create("sans-serif", 1)
                     : android.graphics.Typeface.create("sans-serif", 0));
             c.drawText(s, d(x), d(y), p);
@@ -52,13 +75,47 @@ public class MainActivity extends Activity {
         private void panel(Canvas c, float l, float t, float r, float b, int fill) {
             paint(fill, 1); p.setStyle(Paint.Style.FILL);
             c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(16), d(16), p);
-            paint(Color.argb(75, 50, 205, 255), 1); p.setStyle(Paint.Style.STROKE);
+            paint(Color.argb(90, 50, 205, 255), 1); p.setStyle(Paint.Style.STROKE);
             c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(16), d(16), p);
             p.setStyle(Paint.Style.FILL);
         }
         private void line(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
             paint(color, width); p.setStyle(Paint.Style.STROKE);
             c.drawLine(d(x1), d(y1), d(x2), d(y2), p); p.setStyle(Paint.Style.FILL);
+        }
+
+        private void refreshNetwork() {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                Network active = cm == null ? null : cm.getActiveNetwork();
+                NetworkCapabilities caps = active == null ? null : cm.getNetworkCapabilities(active);
+                LinkProperties links = active == null ? null : cm.getLinkProperties(active);
+                if (caps == null) {
+                    networkType = "OFFLINE";
+                    networkSummary = "No active network connection";
+                    networkAddress = "No active interface";
+                    internetValidated = false;
+                } else {
+                    boolean wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+                    boolean mobile = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+                    boolean ethernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+                    networkType = wifi ? "WI-FI" : mobile ? "MOBILE DATA" : ethernet ? "ETHERNET" : "OTHER";
+                    internetValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                    networkSummary = internetValidated ? "Internet access validated" : "Network present; internet not validated";
+                    networkAddress = "Not available";
+                    if (links != null && !links.getLinkAddresses().isEmpty()) {
+                        networkAddress = links.getLinkAddresses().get(0).getAddress().getHostAddress();
+                    }
+                }
+            } catch (Exception ex) {
+                networkType = "UNKNOWN";
+                networkSummary = "Unable to read network state";
+                networkAddress = "Not available";
+                internetValidated = false;
+            }
+            lastNetworkCheck = System.currentTimeMillis();
+            invalidate();
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -70,12 +127,9 @@ public class MainActivity extends Activity {
             p.setShader(new LinearGradient(0, 0, 0, getHeight(),
                     new int[]{Color.rgb(8, 20, 39), Color.rgb(4, 9, 19)}, null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, getWidth(), getHeight(), p); p.setShader(null);
-
-            // Subtle technical grid
             for (int x = 0; x < w; x += 24) line(canvas, x, 0, x, h, Color.argb(13, 50, 170, 220), .5f);
             for (int y = 0; y < h; y += 24) line(canvas, 0, y, w, y, Color.argb(13, 50, 170, 220), .5f);
 
-            // Header
             text(canvas, "CYBER", 18, 34, 19, Color.WHITE, true);
             text(canvas, "NEXUS", 76, 34, 19, Color.rgb(34, 211, 238), true);
             text(canvas, "SECURITY COMMAND CENTRE", 19, 51, 7, Color.rgb(118, 153, 184), true);
@@ -84,34 +138,34 @@ public class MainActivity extends Activity {
             line(canvas, 16, 63, w - 16, 63, Color.argb(65, 54, 180, 220), 1);
 
             if (selected == 0) drawCommand(canvas, w, h, pulse, now);
-            else drawModule(canvas, w, h, selected, pulse);
+            else if (selected == 1) drawAi(canvas, w, h);
+            else if (selected == 2) drawNetwork(canvas, w, h);
+            else if (selected == 3) drawThreat(canvas, w, h);
+            else drawAcademy(canvas, w, h);
 
             drawNavigation(canvas, w, h);
-            postInvalidateDelayed(40);
+            postInvalidateDelayed(500);
         }
 
         private void drawCommand(Canvas c, float w, float h, float pulse, long now) {
-            text(c, "GLOBAL THREAT OVERVIEW", 18, 83, 9, Color.rgb(135, 174, 204), true);
-            text(c, "Your digital perimeter at a glance.", 18, 98, 8, Color.rgb(95, 126, 154), false);
-
+            text(c, "GLOBAL SECURITY OVERVIEW", 18, 83, 9, Color.rgb(135, 174, 204), true);
+            text(c, "Live device connectivity at a glance.", 18, 98, 8, Color.rgb(95, 126, 154), false);
             float cx = w / 2f, cy = Math.min(220, h * .285f), radius = Math.min(91, w * .255f);
-            // Orbital glow and holographic globe
             paint(Color.argb((int)(18 + pulse * 16), 22, 183, 255), 1);
             p.setShader(new RadialGradient(d(cx), d(cy), d(radius * 1.6f),
                     new int[]{Color.argb(80, 0, 180, 255), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
             c.drawCircle(d(cx), d(cy), d(radius * 1.6f), p); p.setShader(null);
-            paint(Color.argb(210, 14, 74, 111), 1);
+            paint(Color.argb(190, 14, 74, 111), 1);
             p.setShader(new RadialGradient(d(cx - radius * .25f), d(cy - radius * .3f), d(radius * 1.3f),
                     new int[]{Color.rgb(20, 100, 145), Color.rgb(7, 30, 57), Color.rgb(3, 13, 28)},
                     new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
             c.drawCircle(d(cx), d(cy), d(radius), p); p.setShader(null);
-            paint(Color.argb(190, 35, 205, 255), 1.1f); p.setStyle(Paint.Style.STROKE);
+            paint(Color.argb(210, 35, 205, 255), 1.1f); p.setStyle(Paint.Style.STROKE);
             c.drawCircle(d(cx), d(cy), d(radius), p);
-            c.drawOval(new RectF(d(cx - radius), d(cy - radius * .34f), d(cx + radius), d(cy + radius * .34f)), p);
-            c.drawOval(new RectF(d(cx - radius * .42f), d(cy - radius), d(cx + radius * .42f), d(cy + radius)), p);
-            c.drawOval(new RectF(d(cx - radius), d(cy - radius * .68f), d(cx + radius), d(cy + radius * .68f)), p);
+            c.drawOval(new RectF(d(cx-radius), d(cy-radius*.34f), d(cx+radius), d(cy+radius*.34f)), p);
+            c.drawOval(new RectF(d(cx-radius*.42f), d(cy-radius), d(cx+radius*.42f), d(cy+radius)), p);
+            c.drawOval(new RectF(d(cx-radius), d(cy-radius*.68f), d(cx+radius), d(cy+radius*.68f)), p);
             p.setStyle(Paint.Style.FILL);
-            // Animated orbit
             float a = (now - start) / 950f;
             float ox = cx + (float)Math.cos(a) * radius * 1.22f;
             float oy = cy + (float)Math.sin(a) * radius * .48f;
@@ -120,80 +174,196 @@ public class MainActivity extends Activity {
             p.setStyle(Paint.Style.FILL);
             paint(Color.rgb(111, 238, 255), 1); c.drawCircle(d(ox), d(oy), d(3.2f), p);
             text(c, "NEXUS CORE", cx - 27, cy + 4, 8, Color.WHITE, true);
-            text(c, "LIVE TELEMETRY", cx - 29, cy + 17, 6, Color.rgb(92, 207, 239), true);
+            text(c, "DEVICE TELEMETRY", cx - 34, cy + 17, 6, Color.rgb(92, 207, 239), true);
 
             float cardTop = Math.min(cy + radius + 22, h - 174);
             float gap = 9, cardW = (w - 36 - gap * 2) / 3;
             String[] labels = {"NETWORK", "THREATS", "PROTECTION"};
-            String[] values = {"READY", "MONITOR", "ACTIVE"};
-            int[] colors = {Color.rgb(46, 211, 245), Color.rgb(255, 183, 77), Color.rgb(64, 225, 167)};
+            String[] values = {networkType, "LOCAL CHECK", "DEVICE"};
+            int[] colors = {internetValidated ? Color.rgb(46,211,245) : Color.rgb(255,183,77),
+                    Color.rgb(255,183,77), Color.rgb(64,225,167)};
             for (int i=0;i<3;i++) {
                 float x = 18 + i * (cardW + gap);
                 panel(c, x, cardTop, x + cardW, cardTop + 57, Color.argb(205, 10, 27, 47));
                 text(c, labels[i], x + 8, cardTop + 17, 7, Color.rgb(128, 163, 190), true);
-                text(c, values[i], x + 8, cardTop + 38, cardW < 100 ? 8 : 9, colors[i], true);
+                text(c, values[i], x + 8, cardTop + 38, cardW < 100 ? 7 : 8, colors[i], true);
             }
             float infoY = cardTop + 70;
             panel(c, 18, infoY, w - 18, infoY + 43, Color.argb(170, 9, 24, 42));
-            text(c, "COMMAND STATUS", 30, infoY + 16, 7, Color.rgb(113, 153, 184), true);
-            text(c, "All core modules initialized", 30, infoY + 31, 9, Color.WHITE, false);
-            text(c, "v1.0", w - 49, infoY + 26, 8, Color.rgb(51, 199, 231), true);
+            text(c, "NETWORK STATUS", 30, infoY + 16, 7, Color.rgb(113, 153, 184), true);
+            text(c, internetValidated ? "Internet connection validated" : networkSummary, 30, infoY + 31, 8, Color.WHITE, false);
         }
 
-        private void drawModule(Canvas c, float w, float h, int tab, float pulse) {
-            String[] titles = {"", "NEXUS AI", "NETWORK", "THREAT INTELLIGENCE", "CYBER ACADEMY"};
-            String[] subtitles = {"", "Your cybersecurity copilot", "Network visibility workspace",
-                    "Understand and track security risks", "Build practical security knowledge"};
-            text(c, titles[tab], 18, 91, 17, Color.WHITE, true);
-            text(c, subtitles[tab], 18, 110, 9, Color.rgb(120, 161, 190), false);
-            float y = 137;
-            String[] rows;
-            if (tab == 1) rows = new String[]{"AI ASSISTANT", "Ask security questions and explore defensive guidance.",
-                    "THREAT EXPLAINER", "Understand alerts, vulnerabilities and mitigations.", "STATUS", "AI service connection: not configured"};
-            else if (tab == 2) rows = new String[]{"LOCAL NETWORK", "Network diagnostics workspace", "DEVICE VISIBILITY", "Permission-based discovery tools", "STATUS", "No scan has been started"};
-            else if (tab == 3) rows = new String[]{"THREAT FEED", "Threat intelligence integration point", "RISK ANALYSIS", "Review indicators and defensive context", "STATUS", "Live feed: not connected"};
-            else rows = new String[]{"LEARNING PATHS", "Beginner to advanced cybersecurity topics", "PRACTICE LABS", "Safe, guided defensive exercises", "STATUS", "Learning modules coming online"};
-            for (int i=0;i<3;i++) {
-                panel(c, 18, y, w-18, y+78, Color.argb(205, 10, 27, 47));
-                text(c, rows[i*2], 32, y+23, 9, Color.rgb(54, 214, 242), true);
-                text(c, rows[i*2+1], 32, y+43, 8, Color.rgb(201, 219, 233), false);
-                y += 91;
+        private void drawAi(Canvas c, float w, float h) {
+            text(c, "NEXUS AI", 18, 91, 17, Color.WHITE, true);
+            text(c, "Cybersecurity learning and quick guidance", 18, 110, 9, Color.rgb(120,161,190), false);
+            panel(c,18,137,w-18,224,Color.argb(205,10,27,47));
+            text(c,"ASSISTANT STATUS",32,163,9,Color.rgb(54,214,242),true);
+            text(c,"Cloud AI is not connected yet.",32,184,9,Color.WHITE,false);
+            text(c,"You can still use the built-in safety guide below.",32,202,7,Color.rgb(170,196,216),false);
+            panel(c,18,239,w-18,326,Color.argb(205,10,27,47));
+            text(c,"QUICK SECURITY TIP",32,266,9,Color.rgb(54,214,242),true);
+            text(c,"Use unique passwords and enable",32,287,9,Color.WHITE,false);
+            text(c,"multi-factor authentication on important",32,303,9,Color.WHITE,false);
+            text(c,"accounts. Never share one-time codes.",32,319,9,Color.WHITE,false);
+            panel(c,18,341,w-18,397,Color.argb(205,10,27,47));
+            text(c,"ASK FOR A SECURITY CHECKLIST",32,375,8,Color.rgb(54,214,242),true);
+        }
+
+        private void drawNetwork(Canvas c, float w, float h) {
+            text(c, "NETWORK DIAGNOSTICS", 18, 91, 15, Color.WHITE, true);
+            text(c, "Read-only status from this Android device", 18, 110, 8, Color.rgb(120,161,190), false);
+            float y=132;
+            String[] labels={"CONNECTION TYPE","INTERNET STATUS","LOCAL IP ADDRESS","NETWORK SUMMARY"};
+            String[] values={networkType,internetValidated?"VALIDATED":"NOT VALIDATED",networkAddress,networkSummary};
+            for(int i=0;i<labels.length;i++){
+                panel(c,18,y,w-18,y+58,Color.argb(205,10,27,47));
+                text(c,labels[i],31,y+20,7,Color.rgb(54,214,242),true);
+                text(c,values[i],31,y+40,8,Color.WHITE,false);
+                y+=69;
             }
-            text(c, "CYBERNEXUS // DEFENSIVE SECURITY", 18, h-91, 7, Color.rgb(86, 128, 158), true);
+            panel(c,18,y+2,w-18,y+56,Color.argb(205,10,42,58));
+            text(c,"TAP HERE TO REFRESH",31,y+34,9,Color.rgb(54,214,242),true);
+            text(c,"No port scans or device probing are performed.",18,y+75,7,Color.rgb(120,161,190),false);
+        }
+
+        private void drawThreat(Canvas c, float w, float h) {
+            text(c,"THREAT INTELLIGENCE",18,91,15,Color.WHITE,true);
+            text(c,"Offline URL structure checker",18,110,8,Color.rgb(120,161,190),false);
+            panel(c,18,137,w-18,222,Color.argb(205,10,27,47));
+            text(c,"URL SAFETY CHECK",32,165,9,Color.rgb(54,214,242),true);
+            text(c,"Tap the panel below to inspect a URL.",32,188,8,Color.WHITE,false);
+            panel(c,18,238,w-18,306,Color.argb(205,10,42,58));
+            text(c,"ANALYSE A URL",32,278,10,Color.rgb(54,214,242),true);
+            panel(c,18,323,w-18,391,Color.argb(205,10,27,47));
+            text(c,"LAST RESULT",32,349,8,Color.rgb(54,214,242),true);
+            text(c,threatResult,32,371,7,Color.WHITE,false);
+            text(c,"Local heuristic only; not a reputation lookup.",18,416,7,Color.rgb(120,161,190),false);
+        }
+
+        private void drawAcademy(Canvas c, float w, float h) {
+            text(c,"CYBER ACADEMY",18,91,16,Color.WHITE,true);
+            text(c,"Choose a lesson to open its learning notes",18,110,8,Color.rgb(120,161,190),false);
+            String[][] lessons={
+                {"01  PASSWORD SECURITY","Passphrases, password managers and MFA"},
+                {"02  PHISHING AWARENESS","Recognise suspicious messages and links"},
+                {"03  NETWORK BASICS","Routers, Wi-Fi and safe public networks"},
+                {"04  DEVICE HARDENING","Updates, screen locks and app permissions"}
+            };
+            float y=137;
+            for(int i=0;i<lessons.length;i++){
+                panel(c,18,y,w-18,y+65,Color.argb(205,10,27,47));
+                text(c,lessons[i][0],31,y+25,8,Color.rgb(54,214,242),true);
+                text(c,lessons[i][1],31,y+45,7,Color.WHITE,false);
+                y+=76;
+            }
+            text(c,"Tap any lesson to study.",18,y+3,7,Color.rgb(120,161,190),false);
         }
 
         private void drawNavigation(Canvas c, float w, float h) {
             float top = h - 66;
-            paint(Color.argb(245, 5, 14, 27), 1); c.drawRect(0, d(top), getWidth(), getHeight(), p);
-            line(c, 0, top, w, top, Color.argb(90, 40, 180, 225), 1);
-            float itemW = w / tabs.length;
-            for (int i=0;i<tabs.length;i++) {
-                float x = itemW * i + itemW/2;
-                int col = i == selected ? Color.rgb(49, 218, 245) : Color.rgb(100, 130, 155);
-                if (i == selected) {
-                    paint(Color.argb(35, 25, 190, 245), 1);
-                    c.drawRoundRect(new RectF(d(itemW*i+5), d(top+7), d(itemW*(i+1)-5), d(h-5)), d(10), d(10), p);
-                }
-                text(c, new String[]{"⌂","✧","⌁","◇","▤"}[i], x-5, top+27, 15, col, true);
-                String label = tabs[i];
-                float size = label.length()>8 ? 5.5f : 6.5f;
-                paint(col, 1); p.setTextSize(d(size)); p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                c.drawText(label, d(x-p.measureText(label)/density/2), d(top+45), p);
+            paint(Color.argb(245,5,14,27),1); c.drawRect(0,d(top),getWidth(),getHeight(),p);
+            line(c,0,top,w,top,Color.argb(90,40,180,225),1);
+            float itemW=w/tabs.length;
+            for(int i=0;i<tabs.length;i++){
+                float x=itemW*i+itemW/2;
+                int col=i==selected?Color.rgb(49,218,245):Color.rgb(100,130,155);
+                if(i==selected){paint(Color.argb(35,25,190,245),1);c.drawRoundRect(new RectF(d(itemW*i+5),d(top+7),d(itemW*(i+1)-5),d(h-5)),d(10),d(10),p);}
+                text(c,new String[]{"⌂","✧","⌁","◇","▤"}[i],x-5,top+27,15,col,true);
+                String label=tabs[i];float size=label.length()>8?5.5f:6.5f;
+                paint(col,1);p.setTextSize(d(size));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                c.drawText(label,d(x-p.measureText(label)/density/2),d(top+45),p);
             }
         }
 
+        private void showUrlChecker() {
+            final EditText input = new EditText(MainActivity.this);
+            input.setSingleLine(true);
+            input.setHint("https://example.com/login");
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            int pad=(int)d(16);
+            LinearLayout box=new LinearLayout(MainActivity.this);
+            box.setPadding(pad,pad,pad,pad);
+            box.addView(input,new LinearLayout.LayoutParams(-1,-2));
+            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Inspect a URL")
+                    .setMessage("Checks URL structure on this device. It does not visit the site.")
+                    .setView(box)
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Analyse",null).create();
+            dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
+                String raw=input.getText().toString().trim();
+                if(raw.isEmpty()){input.setError("Enter a URL");return;}
+                threatResult=analyseUrl(raw);
+                dialog.dismiss();
+                invalidate();
+                new AlertDialog.Builder(MainActivity.this).setTitle("URL check result")
+                        .setMessage(threatResult+"\n\nThis is a basic offline heuristic, not a guarantee that a site is safe or malicious.")
+                        .setPositiveButton("Close",null).show();
+            }));
+            dialog.getWindow();
+            dialog.show();
+        }
+
+        private String analyseUrl(String raw) {
+            try {
+                String candidate=raw.contains("://")?raw:"https://"+raw;
+                URI uri=new URI(candidate);
+                String host=uri.getHost();
+                if(host==null || host.trim().isEmpty()) return "INVALID URL — hostname could not be read.";
+                host=host.toLowerCase();
+                List<String> flags=new ArrayList<>();
+                if(!"https".equalsIgnoreCase(uri.getScheme())) flags.add("Not using HTTPS");
+                if(uri.getUserInfo()!=null) flags.add("Contains user-info before the hostname");
+                if(host.startsWith("xn--") || host.contains(".xn--")) flags.add("Contains an internationalised/punycode hostname");
+                if(host.matches("\\d{1,3}(\\.\\d{1,3}){3}")) flags.add("Uses an IP address instead of a domain name");
+                if(host.split("\\.").length>4) flags.add("Has an unusually deep subdomain structure");
+                if(host.length()>60) flags.add("Hostname is unusually long");
+                if(raw.contains("@")) flags.add("Contains an @ character that can be used to disguise URL destinations");
+                if(flags.isEmpty()) return "NO BASIC STRUCTURE FLAGS FOUND for "+host+". This does not mean the site is trusted.";
+                StringBuilder result=new StringBuilder("CAUTION — review these indicators for "+host+":");
+                for(String flag:flags) result.append("\\n• ").append(flag);
+                return result.toString();
+            } catch(Exception ex) {
+                return "INVALID URL — could not parse the address.";
+            }
+        }
+
+        private void showLesson(int index) {
+            String[] titles={"Password security","Phishing awareness","Network basics","Device hardening"};
+            String[] notes={
+                "Use a unique passphrase for every account. Store passwords in a reputable password manager. Enable multi-factor authentication, and never share one-time codes.",
+                "Check the full sender address and destination domain. Be cautious with urgency, unexpected attachments and login links. Open important services using a saved bookmark instead of a message link.",
+                "A router connects local devices to other networks. Prefer WPA2-AES or WPA3 Wi-Fi security. Avoid sensitive activity on untrusted public Wi-Fi; use trusted protections and keep sharing disabled.",
+                "Install Android and app updates. Use a strong screen lock. Review app permissions, remove apps you no longer use, and install apps only from trusted sources."
+            };
+            new AlertDialog.Builder(MainActivity.this).setTitle(titles[index]).setMessage(notes[index])
+                    .setPositiveButton("Got it",null).show();
+        }
+
+        private void showAiGuide() {
+            new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS quick security guide")
+                    .setMessage("I can provide built-in guidance while the cloud AI service is not connected.\n\nStart with: secure your accounts using unique passwords and multi-factor authentication; update your device; review app permissions; and avoid opening unexpected links or files.")
+                    .setPositiveButton("Understood",null).show();
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction() == MotionEvent.ACTION_DOWN) { downX=e.getX(); downY=e.getY(); return true; }
-            if (e.getAction() == MotionEvent.ACTION_UP) {
-                float w=getWidth()/density, h=getHeight()/density;
-                if (downY/density > h-75) {
-                    int index=Math.min(tabs.length-1, Math.max(0, (int)((e.getX()/density)/w*tabs.length)));
-                    selected=index; invalidate(); return true;
+            if(e.getAction()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();return true;}
+            if(e.getAction()==MotionEvent.ACTION_UP){
+                float w=getWidth()/density,h=getHeight()/density;
+                if(downY/density>h-75){
+                    int index=Math.min(tabs.length-1,Math.max(0,(int)((e.getX()/density)/w*tabs.length)));
+                    selected=index;invalidate();return true;
                 }
-                if (Math.abs(e.getX()-downX)>d(70)) {
-                    selected=Math.min(tabs.length-1, Math.max(0, selected+(e.getX()<downX?1:-1)));
-                    invalidate(); return true;
+                if(Math.abs(e.getX()-downX)>d(70)){
+                    selected=Math.min(tabs.length-1,Math.max(0,selected+(e.getX()<downX?1:-1)));
+                    invalidate();return true;
                 }
+                float x=e.getX()/density,y=e.getY()/density;
+                if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
+                if(selected==3 && y>225 && y<315){showUrlChecker();return true;}
+                if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76));showLesson(idx);return true;}
+                if(selected==1 && y>330 && y<410){showAiGuide();return true;}
                 return true;
             }
             return true;
