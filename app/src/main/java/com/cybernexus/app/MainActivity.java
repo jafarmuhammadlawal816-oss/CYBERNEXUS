@@ -224,7 +224,8 @@ public class MainActivity extends Activity {
             text(c,"CHAT WITH NEXUS AI",32,341,9,Color.rgb(54,214,242),true);
             panel(c,18,378,w-18,431,Color.argb(205,10,27,47));
             text(c,"CONFIGURE CLOUD CONNECTION",32,410,8,Color.rgb(54,214,242),true);
-            text(c,"Built-in checklist remains available offline.",18,452,7,Color.rgb(120,161,190),false);
+            panel(c,18,444,w-18,500,Color.argb(205,10,27,47));
+            text(c,"OFFLINE SECURITY CHECKLIST",32,475,8,Color.rgb(54,214,242),true);
         }
 
         private void drawNetwork(Canvas c, float w, float h) {
@@ -472,7 +473,7 @@ public class MainActivity extends Activity {
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
                 if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
                 if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
-                if(selected==1 && y>435 && y<490){showAiGuide();return true;}
+                if(selected==1 && y>=444 && y<505){showAiGuide();return true;}
                 return true;
             }
             return true;
