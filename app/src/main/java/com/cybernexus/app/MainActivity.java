@@ -736,6 +736,13 @@ public class MainActivity extends Activity {
             if (voiceSessionActive) stopVoiceSession();
         }
 
+        void resumeVoiceSessionAfterPermission() {
+            if (voiceDialog != null && voiceDialog.isShowing()) {
+                voiceSessionActive = true;
+                beginVoiceRecognition();
+            }
+        }
+
         @Override protected void onDetachedFromWindow() {
             stopVoiceSession();
             super.onDetachedFromWindow();
@@ -776,7 +783,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 731 && nexusView != null) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                nexusView.beginVoiceRecognition();
+                nexusView.resumeVoiceSessionAfterPermission();
             } else {
                 nexusView.updateVoiceStatus("MICROPHONE PERMISSION DENIED");
             }
