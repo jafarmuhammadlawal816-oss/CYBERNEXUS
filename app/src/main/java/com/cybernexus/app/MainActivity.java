@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         Window window = getWindow();
-        window.setStatusBarColor(tone(8, 3, 8));
+        window.setStatusBarColor(Color.rgb(8, 3, 8));
         window.setNavigationBarColor(Color.rgb(8, 3, 8));
         nexusView = new NexusView();
         setContentView(nexusView);
