@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
         private String aiEndpoint;
         private String aiStatus = "Cloud AI not configured";
         private String aiReply = "Configure your secure Cloudflare Worker endpoint to start chatting.";
+        private TextView chatTranscriptView;
+        private ScrollView chatScrollView;
         private boolean aiBusy = false;
 
         NexusView() {
@@ -519,12 +521,13 @@ public class MainActivity extends Activity {
             heading.setPadding(0,(int)d(5),0,(int)d(3)); shell.addView(heading);
             shell.addView(nexusLabel("SECURE SESSION  ·  GROQ INTELLIGENCE",8,Color.rgb(190,105,124),true));
             TextView transcript=nexusLabel("",13,Color.rgb(238,229,233),false);
+            chatTranscriptView=transcript;
             transcript.setPadding((int)d(13),(int)d(13),(int)d(13),(int)d(13));
             transcript.setBackground(nexusSurface(Color.rgb(20,8,16),Color.rgb(82,25,43)));
             StringBuilder history=new StringBuilder();
             synchronized(aiMessages){for(JSONObject item:aiMessages){history.append(item.optString("role","").equals("user")?"YOU  ›  ":"NEXUS  ›  ").append(item.optString("content","")).append("\n\n");}}
             transcript.setText(history.length()==0?"NEXUS CORE ONLINE\n\nYour secure conversation starts here, Sir.":history.toString().trim());
-            ScrollView scroll=new ScrollView(MainActivity.this);scroll.setFillViewport(true);
+            ScrollView scroll=new ScrollView(MainActivity.this);scroll.setFillViewport(true);chatScrollView=scroll;
             scroll.addView(transcript,new ScrollView.LayoutParams(-1,-2));
             LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1f);
             scrollLp.topMargin=(int)d(15);scrollLp.bottomMargin=(int)d(12);shell.addView(scroll,scrollLp);
@@ -541,7 +544,8 @@ public class MainActivity extends Activity {
             sendLp.topMargin=(int)d(10);shell.addView(send,sendLp);
             AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).create();
             dialog.setView(shell,0,0,0,0);
-            send.setOnClickListener(v->{String message=input.getText().toString().trim();if(message.isEmpty()){input.setError("Enter a message");return;}input.setText("");sendAiMessage(message);transcript.append("\n\nYOU  ›  "+message+"\n\nNEXUS  ›  PROCESSING TRANSMISSION…");scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+            dialog.setOnDismissListener(v->{chatTranscriptView=null;chatScrollView=null;});
+            send.setOnClickListener(v->{String message=input.getText().toString().trim();if(message.isEmpty()){input.setError("Enter a message");return;}input.setText("");sendAiMessage(message);transcript.append("\n\nYOU  ›  "+message);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
             dialog.show();
             if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.78));}
         }
@@ -582,7 +586,8 @@ public class MainActivity extends Activity {
                     synchronized(aiMessages) { aiMessages.add(new JSONObject().put("role","assistant").put("content",reply)); }
                     runOnUiThread(() -> {
                         aiBusy=false; aiStatus="CONNECTED"; aiReply=reply; invalidate();
-                        showNexusMessage("NEXUS RESPONSE", reply, "CONTINUE");
+                        if(chatTranscriptView!=null){chatTranscriptView.append("\n\nNEXUS  ›  "+reply);if(chatScrollView!=null)chatScrollView.post(()->chatScrollView.fullScroll(View.FOCUS_DOWN));}
+                        else showNexusMessage("NEXUS RESPONSE", reply, "CONTINUE");
                         speakReply(reply);
                     });
                 } catch(Exception ex) {
@@ -590,7 +595,8 @@ public class MainActivity extends Activity {
                         aiBusy=false; aiStatus="Connection error";
                         aiReply=ex.getMessage()==null?"Unable to reach the AI service.":ex.getMessage();
                         invalidate();
-                        showNexusMessage("CONNECTION ALERT", aiReply+"\\n\\nCheck the Worker URL, deployment and GROQ_API_KEY secret.", "DISMISS");
+                        if(chatTranscriptView!=null){chatTranscriptView.append("\n\nSYSTEM ALERT  ›  "+aiReply);if(chatScrollView!=null)chatScrollView.post(()->chatScrollView.fullScroll(View.FOCUS_DOWN));}
+                        else showNexusMessage("CONNECTION ALERT", aiReply+"\\n\\nCheck the Worker URL, deployment and GROQ_API_KEY secret.", "DISMISS");
                     });
                 } finally { if(connection!=null) connection.disconnect(); }
             });
