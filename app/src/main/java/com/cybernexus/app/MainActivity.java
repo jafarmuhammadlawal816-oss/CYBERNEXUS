@@ -362,7 +362,7 @@ public class MainActivity extends Activity {
                 float x=e.getX()/density,y=e.getY()/density;
                 if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
                 if(selected==3 && y>225 && y<315){showUrlChecker();return true;}
-                if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76));showLesson(idx);return true;}
+                if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
                 if(selected==1 && y>330 && y<410){showAiGuide();return true;}
                 return true;
             }
