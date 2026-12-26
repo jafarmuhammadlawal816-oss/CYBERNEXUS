@@ -7,6 +7,9 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.LinkProperties;
+import android.media.MediaPlayer;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.os.Bundle;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -435,6 +438,7 @@ public class MainActivity extends Activity {
                         aiBusy=false; aiStatus="CONNECTED"; aiReply=reply; invalidate();
                         new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS AI")
                                 .setMessage(reply).setPositiveButton("Continue",null).show();
+                        speakReply(reply);
                     });
                 } catch(Exception ex) {
                     runOnUiThread(() -> {
@@ -446,6 +450,79 @@ public class MainActivity extends Activity {
                                 .setPositiveButton("OK",null).show();
                     });
                 } finally { if(connection!=null) connection.disconnect(); }
+            });
+        }
+
+        private void speakReply(String reply) {
+            if (reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.isEmpty()) return;
+            aiExecutor.execute(() -> {
+                HttpURLConnection connection = null;
+                File audioFile = null;
+                try {
+                    connection = (HttpURLConnection) new URL(aiEndpoint + "/speak").openConnection();
+                    connection.setRequestMethod("POST");
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(90000);
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    JSONObject payload = new JSONObject().put("text", reply);
+                    try (OutputStream out = connection.getOutputStream()) {
+                        out.write(payload.toString().getBytes("UTF-8"));
+                    }
+                    int code = connection.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        java.io.InputStream error = connection.getErrorStream();
+                        StringBuilder message = new StringBuilder();
+                        if (error != null) {
+                            try (BufferedReader reader = new BufferedReader(new InputStreamReader(error, "UTF-8"))) {
+                                String line;
+                                while ((line = reader.readLine()) != null) message.append(line);
+                            }
+                        }
+                        JSONObject detail = new JSONObject(message.toString());
+                        throw new Exception(detail.optString("error", "Speech service returned HTTP " + code));
+                    }
+                    audioFile = File.createTempFile("nexus-voice-", ".mp3", getCacheDir());
+                    try (java.io.InputStream in = connection.getInputStream();
+                         FileOutputStream out = new FileOutputStream(audioFile)) {
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    }
+                    final File readyFile = audioFile;
+                    runOnUiThread(() -> {
+                        try {
+                            MediaPlayer player = new MediaPlayer();
+                            player.setDataSource(readyFile.getAbsolutePath());
+                            player.setOnPreparedListener(MediaPlayer::start);
+                            player.setOnCompletionListener(mp -> {
+                                mp.release();
+                                readyFile.delete();
+                            });
+                            player.setOnErrorListener((mp, what, extra) -> {
+                                mp.release();
+                                readyFile.delete();
+                                return true;
+                            });
+                            player.prepareAsync();
+                            aiStatus = "CONNECTED · VOICE READY";
+                            invalidate();
+                        } catch (Exception playbackError) {
+                            readyFile.delete();
+                            aiStatus = "CONNECTED · VOICE PLAYBACK ERROR";
+                            invalidate();
+                        }
+                    });
+                } catch (Exception ex) {
+                    if (audioFile != null) audioFile.delete();
+                    android.util.Log.w("CYBERNEXUS", "NEXUS speech unavailable: " + ex.getMessage());
+                    runOnUiThread(() -> {
+                        aiStatus = "CONNECTED · VOICE UNAVAILABLE";
+                        invalidate();
+                    });
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
             });
         }
 
