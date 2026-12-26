@@ -1,0 +1,85 @@
+const SYSTEM_PROMPT = `You are NEXUS, the cybersecurity assistant inside CYBERNEXUS, created by Jafar Muhammad Lawal.
+Be calm, precise, practical, and security-focused. Teach defensive cybersecurity, privacy, secure configuration, incident response, and ethical testing in authorized environments.
+Never claim to have scanned a device, checked a live URL, accessed a network, or verified a threat unless a connected tool actually did so. This service has no such tools.
+Do not provide instructions for unauthorized access, credential theft, malware deployment, evasion, persistence, or harm. Redirect to safe defensive explanations and lab-safe learning.
+When uncertain, say so. Keep answers clear and actionable.`;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Content-Type": "application/json; charset=utf-8"
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: cors });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ status: "ok", service: "CYBERNEXUS NEXUS AI", configured: Boolean(env.GROQ_API_KEY) });
+    }
+    if (request.method !== "POST" || url.pathname !== "/chat") {
+      return json({ error: "Use GET /health or POST /chat." }, 404);
+    }
+    if (!env.GROQ_API_KEY) return json({ error: "The server is missing its GROQ_API_KEY secret." }, 503);
+
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > 24000) return json({ error: "Request is too large." }, 413);
+
+    let body;
+    try { body = await request.json(); }
+    catch { return json({ error: "Request body must be valid JSON." }, 400); }
+
+    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
+      return json({ error: "Send between 1 and 12 conversation messages." }, 400);
+    }
+
+    const messages = [];
+    for (const item of body.messages) {
+      if (!item || !["user", "assistant"].includes(item.role) ||
+          typeof item.content !== "string" || !item.content.trim() || item.content.length > 2000) {
+        return json({ error: "Each message must have a user/assistant role and 1–2,000 characters." }, 400);
+      }
+      messages.push({ role: item.role, content: item.content });
+    }
+
+    try {
+      const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: env.GROQ_MODEL || "openai/gpt-oss-20b",
+          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+          temperature: 0.4,
+          max_completion_tokens: 900,
+          stream: false
+        })
+      });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        console.error("Groq request failed:", upstream.status);
+        return json({ error: upstream.status === 429
+          ? "NEXUS is busy. Please wait a moment and try again."
+          : "The AI provider could not complete the request. Check the Worker logs." }, 502);
+      }
+
+      const reply = data.choices?.[0]?.message?.content;
+      if (typeof reply !== "string" || !reply.trim()) {
+        return json({ error: "The AI provider returned an empty response." }, 502);
+      }
+      return json({ reply: reply.trim() });
+    } catch (error) {
+      console.error("NEXUS Worker error:", error);
+      return json({ error: "The AI service is temporarily unavailable." }, 502);
+    }
+  }
+};
