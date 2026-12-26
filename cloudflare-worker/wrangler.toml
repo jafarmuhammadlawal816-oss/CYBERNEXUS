@@ -4,3 +4,4 @@ compatibility_date = "2026-12-26"
 
 [vars]
 GROQ_MODEL = "openai/gpt-oss-20b"
+FISH_REFERENCE_ID = "23866d1d2134461cbcefe95d1bd8bfcf"
