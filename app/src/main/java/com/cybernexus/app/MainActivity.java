@@ -78,7 +78,11 @@ public class MainActivity extends Activity {
         hero3D = new Nexus3DView(this);
         root.addView(hero3D, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        hero3D.setOnTouchListener((view, event) -> nexusView.dispatchTouchEvent(event));
+        hero3D.setOnTouchListener((view, event) -> {
+            boolean handled = nexusView.dispatchTouchEvent(event);
+            hero3D.setVisibility(nexusView.selected == 0 ? View.VISIBLE : View.GONE);
+            return handled;
+        });
         setContentView(root);
         hero3D.onResume();
     }
