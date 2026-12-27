@@ -1164,22 +1164,32 @@ public class MainActivity extends Activity {
         }
 
         private void speakReply(String reply) {
-            if (reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.isEmpty()) return;
+            if (reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+                android.util.Log.w("CYBERNEXUS", "Speech skipped: reply or Worker endpoint is empty.");
+                return;
+            }
+
+            final String speechText = reply.trim();
             pauseListeningForSpeech();
+            aiStatus = "NEXUS VOICE · GENERATING SPEECH";
+            invalidate();
+
             aiExecutor.execute(() -> {
                 HttpURLConnection connection = null;
                 File audioFile = null;
                 try {
-                    connection = (HttpURLConnection) new URL(aiEndpoint + "/speak").openConnection();
+                    connection = (HttpURLConnection) new URL(aiEndpoint.trim() + "/speak").openConnection();
                     connection.setRequestMethod("POST");
                     connection.setConnectTimeout(15000);
                     connection.setReadTimeout(90000);
                     connection.setDoOutput(true);
                     connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                    JSONObject payload = new JSONObject().put("text", reply);
+
+                    JSONObject payload = new JSONObject().put("text", speechText);
                     try (OutputStream out = connection.getOutputStream()) {
                         out.write(payload.toString().getBytes("UTF-8"));
                     }
+
                     int code = connection.getResponseCode();
                     if (code < 200 || code >= 300) {
                         java.io.InputStream error = connection.getErrorStream();
@@ -1193,6 +1203,7 @@ public class MainActivity extends Activity {
                         JSONObject detail = new JSONObject(message.toString());
                         throw new Exception(detail.optString("error", "Speech service returned HTTP " + code));
                     }
+
                     audioFile = File.createTempFile("nexus-voice-", ".mp3", getCacheDir());
                     try (java.io.InputStream in = connection.getInputStream();
                          FileOutputStream out = new FileOutputStream(audioFile)) {
@@ -1200,38 +1211,82 @@ public class MainActivity extends Activity {
                         int count;
                         while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
                     }
+                    if (audioFile.length() == 0) {
+                        throw new Exception("Fish Audio returned an empty audio file.");
+                    }
+
                     final File readyFile = audioFile;
                     runOnUiThread(() -> {
+                        MediaPlayer player = new MediaPlayer();
+                        nexusVoicePlayer = player;
                         try {
-                            MediaPlayer player = new MediaPlayer();
-                            nexusVoicePlayer = player;
-                            speechOutputActive = true;
+                            player.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build());
                             player.setDataSource(readyFile.getAbsolutePath());
                             player.setOnPreparedListener(mp -> {
-                                mp.start();
-                                if (voiceSessionActive) {
-                                    updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+                                try {
+                                    speechOutputActive = true;
+                                    mp.setVolume(1.0f, 1.0f);
+                                    mp.start();
+                                    aiStatus = "NEXUS SPEAKING · FISH AUDIO";
+                                    if (voiceSessionActive) {
+                                        updateVoiceStatus(voiceStandby
+                                                ? "STANDBY · MICROPHONE MUTED"
+                                                : "NEXUS SPEAKING · MICROPHONE MUTED");
+                                    }
+                                    invalidate();
+                                } catch (Exception startError) {
+                                    android.util.Log.e("CYBERNEXUS", "Audio playback start failed", startError);
+                                    finishVoicePlayback(mp, readyFile);
+                                    showNexusMessage("NEXUS VOICE ERROR",
+                                            "Fish Audio generated speech, but Android could not play it: "
+                                                    + startError.getMessage(),
+                                            "CLOSE");
                                 }
                             });
                             player.setOnCompletionListener(mp -> finishVoicePlayback(mp, readyFile));
-                            player.setOnErrorListener((mp, what, extra) -> { finishVoicePlayback(mp, readyFile); return true; });
+                            player.setOnErrorListener((mp, what, extra) -> {
+                                android.util.Log.e("CYBERNEXUS", "MediaPlayer error: " + what + "/" + extra);
+                                finishVoicePlayback(mp, readyFile);
+                                showNexusMessage("NEXUS VOICE ERROR",
+                                        "Android could not play the Fish Audio response. Please try again.",
+                                        "CLOSE");
+                                return true;
+                            });
                             player.prepareAsync();
-                            aiStatus = "CONNECTED · VOICE READY";
+                            aiStatus = "NEXUS VOICE · PREPARING AUDIO";
                             invalidate();
                         } catch (Exception playbackError) {
-                            readyFile.delete();
+                            android.util.Log.e("CYBERNEXUS", "Unable to prepare NEXUS audio", playbackError);
+                            try { player.release(); } catch (Exception ignored) {}
+                            if (nexusVoicePlayer == player) nexusVoicePlayer = null;
+                            if (readyFile.exists()) readyFile.delete();
+                            speechOutputActive = false;
                             aiStatus = "CONNECTED · VOICE PLAYBACK ERROR";
                             invalidate();
+                            showNexusMessage("NEXUS VOICE ERROR",
+                                    "Speech was generated but could not be played: "
+                                            + playbackError.getMessage(),
+                                    "CLOSE");
+                            if (voiceSessionActive && !voiceStandby) {
+                                voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
+                            }
                         }
                     });
                 } catch (Exception ex) {
-                    if (audioFile != null) audioFile.delete();
-                    android.util.Log.w("CYBERNEXUS", "NEXUS speech unavailable: " + ex.getMessage());
+                    if (audioFile != null && audioFile.exists()) audioFile.delete();
+                    android.util.Log.w("CYBERNEXUS", "NEXUS speech unavailable: " + ex.getMessage(), ex);
                     runOnUiThread(() -> {
                         speechOutputActive = false;
                         aiStatus = "CONNECTED · VOICE UNAVAILABLE";
                         invalidate();
-                        if (voiceSessionActive && !listeningNow) {
+                        showNexusMessage("NEXUS VOICE UNAVAILABLE",
+                                "The image analysis is ready as text, but Fish Audio could not generate speech: "
+                                        + ex.getMessage(),
+                                "CLOSE");
+                        if (voiceSessionActive && !voiceStandby) {
                             voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
                         }
                     });
@@ -1240,7 +1295,6 @@ public class MainActivity extends Activity {
                 }
             });
         }
-
 
         private void pauseListeningForSpeech() {
             if (speechOutputActive) return;
