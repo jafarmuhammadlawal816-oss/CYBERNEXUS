@@ -79,8 +79,55 @@ export default {
       }
     }
 
+
+    if (request.method === "POST" && url.pathname === "/vision") {
+      if (!env.GROQ_API_KEY) return json({ error: "The server is missing its GROQ_API_KEY secret." }, 503);
+      let visionBody;
+      try { visionBody = await request.json(); }
+      catch { return json({ error: "Request body must be valid JSON." }, 400); }
+      const image = typeof visionBody.image === "string" ? visionBody.image : "";
+      const question = typeof visionBody.question === "string" ? visionBody.question.trim() : "Describe this image.";
+      if (!image || image.length > 5000000) return json({ error: "Image data is missing or exceeds the 5 MB limit." }, 400);
+      if (question.length > 500) return json({ error: "The image question is too long." }, 400);
+      try {
+        const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b",
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT + "\\n\\nVISION RULES: Describe only what is visibly supported. State uncertainty. Do not identify people, infer sensitive personal traits, or claim details that cannot be seen." },
+              { role: "user", content: [
+                { type: "text", text: question },
+                { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } }
+              ] }
+            ],
+            temperature: 0.3,
+            max_completion_tokens: 700,
+            stream: false
+          })
+        });
+        const data = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) {
+          console.error("Groq vision request failed:", upstream.status);
+          return json({ error: upstream.status === 429
+            ? "NEXUS Vision is busy. Try again shortly."
+            : "The vision model could not analyse this image. Check the Worker logs and GROQ_VISION_MODEL." }, 502);
+        }
+        const reply = data.choices?.[0]?.message?.content;
+        if (typeof reply !== "string" || !reply.trim()) return json({ error: "The vision model returned an empty response." }, 502);
+        return json({ reply: reply.trim() });
+      } catch (error) {
+        console.error("NEXUS Vision Worker error:", error);
+        return json({ error: "The vision service is temporarily unavailable." }, 502);
+      }
+    }
+
     if (request.method !== "POST" || url.pathname !== "/chat") {
-      return json({ error: "Use GET /health, POST /chat, or POST /speak." }, 404);
+      return json({ error: "Use GET /health, POST /chat, POST /vision, or POST /speak." }, 404);
     }
     if (!env.GROQ_API_KEY) return json({ error: "The server is missing its GROQ_API_KEY secret." }, 503);
 
