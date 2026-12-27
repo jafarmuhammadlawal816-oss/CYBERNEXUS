@@ -337,10 +337,10 @@ public class MainActivity extends Activity {
             torso.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx-shoulder),d(top),d(cx+shoulder),d(bottom),
-                    new int[]{Color.rgb(105,119,133),Color.rgb(25,34,45),Color.rgb(5,10,17),Color.rgb(91,105,119)},
+                    new int[]{Color.rgb(196,48,35),Color.rgb(105,13,17),Color.rgb(35,5,9),Color.rgb(220,62,36)},
                     null,Shader.TileMode.CLAMP));
             c.drawPath(torso,p); p.setShader(null);
-            paint(Color.rgb(118,211,239),1.25f); p.setStyle(Paint.Style.STROKE); c.drawPath(torso,p); p.setStyle(Paint.Style.FILL);
+            paint(Color.rgb(255,190,75),1.6f); p.setStyle(Paint.Style.STROKE); c.drawPath(torso,p); p.setStyle(Paint.Style.FILL);
 
             // Separate shoulder caps with bright metallic bevels.
             for(int side=-1;side<=1;side+=2){
@@ -353,10 +353,10 @@ public class MainActivity extends Activity {
                 shoulderPlate.close();
                 paint(Color.WHITE,1);
                 p.setShader(new LinearGradient(d(cx),d(top),d(cx+side*shoulder),d(top+75*s),
-                        new int[]{Color.rgb(120,139,154),Color.rgb(18,28,40),Color.rgb(3,8,14)},
+                        new int[]{Color.rgb(255,192,70),Color.rgb(155,48,22),Color.rgb(65,12,12)},
                         null,Shader.TileMode.CLAMP));
                 c.drawPath(shoulderPlate,p); p.setShader(null);
-                paint(Color.rgb(155,211,230),1); p.setStyle(Paint.Style.STROKE); c.drawPath(shoulderPlate,p); p.setStyle(Paint.Style.FILL);
+                paint(Color.rgb(255,207,105),1.4f); p.setStyle(Paint.Style.STROKE); c.drawPath(shoulderPlate,p); p.setStyle(Paint.Style.FILL);
                 line(c,cx+side*shoulder*.78f,top+21*s,cx+side*shoulder*.52f,top+58*s,Color.rgb(255,35,63),2.8f);
                 line(c,cx+side*shoulder*.49f,top+72*s,cx+side*shoulder*.34f,bottom-22*s,Color.rgb(91,207,239),1.4f);
             }
@@ -374,13 +374,13 @@ public class MainActivity extends Activity {
             breast.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx-62*s),d(top),d(cx+62*s),d(top+145*s),
-                    new int[]{Color.rgb(74,93,109),Color.rgb(8,17,27),Color.rgb(37,53,68)},
+                    new int[]{Color.rgb(255,190,65),Color.rgb(155,43,24),Color.rgb(74,12,14)},
                     null,Shader.TileMode.CLAMP));
             c.drawPath(breast,p); p.setShader(null);
-            paint(Color.rgb(100,194,222),1); p.setStyle(Paint.Style.STROKE); c.drawPath(breast,p); p.setStyle(Paint.Style.FILL);
+            paint(Color.rgb(255,194,83),1.5f); p.setStyle(Paint.Style.STROKE); c.drawPath(breast,p); p.setStyle(Paint.Style.FILL);
             for(int side=-1;side<=1;side+=2){
-                line(c,cx+side*53*s,top+48*s,cx+side*39*s,top+111*s,Color.rgb(161,198,216),1.2f);
-                line(c,cx+side*25*s,top+52*s,cx+side*18*s,top+107*s,Color.rgb(48,91,116),1);
+                line(c,cx+side*53*s,top+48*s,cx+side*39*s,top+111*s,Color.rgb(255,213,130),1.2f);
+                line(c,cx+side*25*s,top+52*s,cx+side*18*s,top+107*s,Color.rgb(137,47,27),1);
             }
             paint(Color.rgb(91,220,255),1);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(2*s));
@@ -414,10 +414,10 @@ public class MainActivity extends Activity {
             shell.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx-rx),d(cy-ry),d(cx+rx),d(cy+ry),
-                    new int[]{Color.rgb(105,119,133),Color.rgb(22,31,43),Color.rgb(5,10,17),Color.rgb(112,124,136)},
+                    new int[]{Color.rgb(255,215,125),Color.rgb(191,112,32),Color.rgb(91,35,12),Color.rgb(255,185,65)},
                     null,Shader.TileMode.CLAMP));
             c.drawPath(shell,p); p.setShader(null);
-            paint(Color.rgb(178,207,220),1.5f); p.setStyle(Paint.Style.STROKE); c.drawPath(shell,p); p.setStyle(Paint.Style.FILL);
+            paint(Color.rgb(255,218,139),1.8f); p.setStyle(Paint.Style.STROKE); c.drawPath(shell,p); p.setStyle(Paint.Style.FILL);
 
             // Broad forehead cap, shaped like a classic armored helmet rather than a skull mask.
             android.graphics.Path forehead=new android.graphics.Path();
@@ -430,10 +430,10 @@ public class MainActivity extends Activity {
             forehead.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx),d(cy-ry),d(cx),d(cy-ry*.18f),
-                    new int[]{Color.rgb(142,153,164),Color.rgb(54,65,77),Color.rgb(18,26,36)},
+                    new int[]{Color.rgb(255,229,151),Color.rgb(205,137,49),Color.rgb(104,48,14)},
                     null,Shader.TileMode.CLAMP));
             c.drawPath(forehead,p); p.setShader(null);
-            paint(Color.rgb(170,201,216),1); p.setStyle(Paint.Style.STROKE); c.drawPath(forehead,p); p.setStyle(Paint.Style.FILL);
+            paint(Color.rgb(255,222,151),1.4f); p.setStyle(Paint.Style.STROKE); c.drawPath(forehead,p); p.setStyle(Paint.Style.FILL);
 
             // Curved cheek and temple armor plates with narrow red edge accents.
             for(int side=-1;side<=1;side+=2){
@@ -446,11 +446,11 @@ public class MainActivity extends Activity {
                 plate.close();
                 paint(Color.WHITE,1);
                 p.setShader(new LinearGradient(d(cx+side*rx),d(cy),d(cx+side*rx*.35f),d(cy+ry*.7f),
-                        new int[]{Color.rgb(93,108,123),Color.rgb(25,36,49),Color.rgb(5,10,17)},
+                        new int[]{Color.rgb(230,62,37),Color.rgb(112,17,19),Color.rgb(38,5,10)},
                         null,Shader.TileMode.CLAMP));
                 c.drawPath(plate,p); p.setShader(null);
-                paint(Color.rgb(139,185,205),1); p.setStyle(Paint.Style.STROKE); c.drawPath(plate,p); p.setStyle(Paint.Style.FILL);
-                line(c,cx+side*rx*.84f,cy+ry*.12f,cx+side*rx*.69f,cy+ry*.52f,Color.rgb(255,35,58),2);
+                paint(Color.rgb(255,190,83),1.4f); p.setStyle(Paint.Style.STROKE); c.drawPath(plate,p); p.setStyle(Paint.Style.FILL);
+                line(c,cx+side*rx*.84f,cy+ry*.12f,cx+side*rx*.69f,cy+ry*.52f,Color.rgb(255,62,35),2);
             }
 
             // Deep eye recesses with the same bright cyan-blue blades as the supplied reference.
@@ -479,10 +479,10 @@ public class MainActivity extends Activity {
             faceplate.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx-rx*.4f),d(cy+ry*.1f),d(cx+rx*.4f),d(cy+ry*.9f),
-                    new int[]{Color.rgb(119,133,146),Color.rgb(35,48,62),Color.rgb(8,14,22)},
+                    new int[]{Color.rgb(255,214,125),Color.rgb(187,103,34),Color.rgb(91,34,14)},
                     null,Shader.TileMode.CLAMP));
             c.drawPath(faceplate,p); p.setShader(null);
-            paint(Color.rgb(158,195,213),1.1f); p.setStyle(Paint.Style.STROKE); c.drawPath(faceplate,p); p.setStyle(Paint.Style.FILL);
+            paint(Color.rgb(255,218,140),1.4f); p.setStyle(Paint.Style.STROKE); c.drawPath(faceplate,p); p.setStyle(Paint.Style.FILL);
 
             android.graphics.Path nose=new android.graphics.Path();
             nose.moveTo(d(cx),d(cy+ry*.12f));
@@ -491,15 +491,15 @@ public class MainActivity extends Activity {
             nose.lineTo(d(cx-rx*.105f),d(cy+ry*.47f)); nose.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx-rx*.1f),d(cy+ry*.1f),d(cx+rx*.1f),d(cy+ry*.55f),
-                    new int[]{Color.rgb(157,171,181),Color.rgb(31,43,55),Color.rgb(5,10,17)},
+                    new int[]{Color.rgb(255,231,167),Color.rgb(183,113,46),Color.rgb(72,28,12)},
                     null,Shader.TileMode.CLAMP));
             c.drawPath(nose,p); p.setShader(null);
 
             paint(Color.rgb(3,8,15),1);
             c.drawRoundRect(new RectF(d(cx-rx*.28f),d(cy+ry*.59f),d(cx+rx*.28f),d(cy+ry*.76f)),d(7),d(7),p);
-            paint(Color.rgb(158,181,195),1);
-            for(int i=-2;i<=2;i++) line(c,cx+i*rx*.085f,cy+ry*.625f,cx+i*rx*.085f,cy+ry*.72f,Color.rgb(154,180,196),1.1f);
-            line(c,cx-rx*.25f,cy+ry*.79f,cx,cy+ry*.87f,Color.rgb(169,197,211),1.2f);
+            paint(Color.rgb(255,213,131),1.2f);
+            for(int i=-2;i<=2;i++) line(c,cx+i*rx*.085f,cy+ry*.625f,cx+i*rx*.085f,cy+ry*.72f,Color.rgb(255,213,131),1.1f);
+            line(c,cx-rx*.25f,cy+ry*.79f,cx,cy+ry*.87f,Color.rgb(255,218,140),1.2f);
             line(c,cx,cy+ry*.87f,cx+rx*.25f,cy+ry*.79f,Color.rgb(169,197,211),1.2f);
 
             // Small helmet side details and animated cyan HUD scan.
