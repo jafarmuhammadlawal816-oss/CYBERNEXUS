@@ -64,27 +64,14 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
     private NexusView nexusView;
-    private Nexus3DView hero3D;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         Window window = getWindow();
-        window.setStatusBarColor(Color.rgb(8, 3, 8));
-        window.setNavigationBarColor(Color.rgb(8, 3, 8));
+        window.setStatusBarColor(Color.rgb(3, 3, 5));
+        window.setNavigationBarColor(Color.rgb(3, 3, 5));
         nexusView = new NexusView();
-        FrameLayout root = new FrameLayout(this);
-        root.addView(nexusView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        hero3D = new Nexus3DView(this);
-        root.addView(hero3D, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        hero3D.setOnTouchListener((view, event) -> {
-            boolean handled = nexusView.dispatchTouchEvent(event);
-            hero3D.setAlpha(nexusView.selected == 0 ? 1f : 0f);
-            return handled;
-        });
-        setContentView(root);
-        hero3D.onResume();
+        setContentView(nexusView);
     }
 
     private final class NexusView extends View {
