@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         hero3D.setOnTouchListener((view, event) -> {
             boolean handled = nexusView.dispatchTouchEvent(event);
-            hero3D.setVisibility(nexusView.selected == 0 ? View.VISIBLE : View.GONE);
+            hero3D.setAlpha(nexusView.selected == 0 ? 1f : 0f);
             return handled;
         });
         setContentView(root);
