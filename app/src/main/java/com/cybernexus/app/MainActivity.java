@@ -222,43 +222,132 @@ public class MainActivity extends Activity {
         }
 
         private void drawCommand(Canvas c, float w, float h, float pulse, long now) {
-            text(c, "AUTONOMOUS DEFENCE INTELLIGENCE", 18, 83, 8, tone(170, 180, 194), true);
-            text(c, "ULTRON CORE  /  ACTIVE", 18, 99, 7, tone(255, 65, 83), true);
-            text(c, "NEXUS CENTRAL INTELLIGENCE  //  EST. 26 DEC 2026", 18, 112, 6.5f, tone(255, 120, 135), true);
+            // Full-screen CYBERNEXUS HUD inspired by the supplied reference.
+            final float cx = w * .5f;
+            final float scale = Math.min(1f, w / 360f);
+            final float faceY = Math.max(205f, Math.min(h * .37f, 285f));
+            final float rx = 103f * scale;
+            final float ry = 119f * scale;
+            final float bottom = h - 72f;
 
-            float cx = w / 2f;
-            float faceScale = Math.min(1f, w / 360f);
-            float cy = Math.min(258f, h * .34f);
-            float rx = 112f * faceScale;
-            float ry = 132f * faceScale;
-            drawUltronFace(c, cx, cy, rx, ry, pulse, now);
+            // Framed identity cards.
+            panel(c, 7, 78, 108, 139, shade(235, 8, 12, 19));
+            text(c, "NEXUS", 51, 99, 10, Color.WHITE, true);
+            text(c, "AI ASSISTANT", 51, 112, 6.5f, tone(190,205,215), true);
+            text(c, "v2.0  /  CORE", 51, 128, 7.5f, tone(255,45,70), true);
+            paint(tone(255,35,75),1); p.setStyle(Paint.Style.STROKE);
+            c.drawCircle(d(29),d(108),d(17),p); p.setStyle(Paint.Style.FILL);
+            paint(tone(50,210,245),1.4f); p.setStyle(Paint.Style.STROKE);
+            c.drawCircle(d(29),d(108),d(12),p); p.setStyle(Paint.Style.FILL);
+            paint(tone(50,210,245),1); c.drawCircle(d(29),d(108),d(3),p);
 
-            text(c, "TAP THE CENTRAL CORE TO ACTIVATE NEXUS VISION", 18, cy + ry + 9, 6.5f,
-                    tone(255, 105, 125), true);
-            text(c, "N E X U S   //   NEURAL COMMAND", 18, cy + ry + 18, 7,
-                    tone(190, 195, 205), true);
-            line(c, 18, cy + ry + 27, w - 18, cy + ry + 27, shade(90, 255, 38, 65), .8f);
+            panel(c, w-111, 78, w-7, 139, shade(235,8,12,19));
+            text(c,"CREATOR:",w-99,99,6.5f,tone(190,205,215),true);
+            text(c,"Jafar Muhammad",w-99,113,7.1f,Color.WHITE,false);
+            text(c,"Lawal",w-99,125,7.1f,Color.WHITE,false);
+            for(int i=0;i<4;i++) line(c,w-49+i*8,132,w-44+i*8,127,tone(255,35,65),2);
 
-            float cardTop = cy + ry + 40;
-            float gap = 7, cardW = (w - 36 - gap * 2) / 3;
-            String[] labels = {"NETWORK", "THREAT FEED", "DEFENCE"};
-            String[] values = {networkType, "STANDBY", "ACTIVE"};
-            int[] colors = {internetValidated ? tone(70, 235, 175) : tone(255, 185, 75),
-                    tone(255, 90, 105), tone(70, 235, 175)};
-            for (int i = 0; i < 3; i++) {
-                float x = 18 + i * (cardW + gap);
-                panel(c, x, cardTop, x + cardW, cardTop + 51, shade(220, 18, 8, 15));
-                text(c, labels[i], x + 7, cardTop + 16, 6.5f, tone(160, 145, 153), true);
-                text(c, values[i], x + 7, cardTop + 36, cardW < 100 ? 7 : 8, colors[i], true);
+            // Threat and device mini-panels.
+            panel(c, 7, 225, 91, 324, shade(230,7,12,18));
+            text(c,"THREAT INTEL",14,240,6.2f,tone(190,225,235),true);
+            text(c,"GLOBAL MONITOR",14,253,5.5f,tone(90,195,215),true);
+            paint(tone(40,160,180),.6f); p.setStyle(Paint.Style.STROKE);
+            c.drawOval(new RectF(d(16),d(263),d(82),d(292)),p); p.setStyle(Paint.Style.FILL);
+            for(int i=0;i<3;i++){
+                paint(i==0?tone(50,220,145):tone(255,55,70),1);
+                c.drawCircle(d(16),d(303+i*7),d(2),p);
+                text(c,new String[]{"SAFE","NO THREAT","MONITORING"}[i],22,306+i*7,5.7f,Color.WHITE,false);
             }
+            panel(c,w-91,225,w-7,324,shade(230,7,12,18));
+            text(c,"DEVICE STATUS",w-83,240,6.2f,tone(190,225,235),true);
+            paint(tone(45,230,135),1); c.drawCircle(d(w-78),d(257),d(3.5f),p);
+            text(c,"ONLINE",w-69,260,6.5f,tone(40,235,170),true);
+            text(c,"▣  "+(internetValidated?"CONNECTED":"OFFLINE"),w-83,278,6,Color.WHITE,false);
+            text(c,"⌁  "+networkType,w-83,294,6,Color.WHITE,false);
+            text(c,"◆  SYNCED",w-83,310,6,Color.WHITE,false);
 
-            float infoY = cardTop + 62;
-            if (infoY + 42 < h - 78) {
-                panel(c, 18, infoY, w - 18, infoY + 42, shade(215, 18, 8, 15));
-                text(c, "SYSTEM TELEMETRY", 30, infoY + 16, 7, tone(255, 75, 95), true);
-                text(c, internetValidated ? "SECURE LINK ESTABLISHED" : networkSummary.toUpperCase(Locale.ROOT),
-                        30, infoY + 31, 7, Color.WHITE, true);
+            // Helmet and upper body occupy the visual centre.
+            drawUltronFace(c,cx,faceY,rx,ry,pulse,now);
+            // Cyan optical highlights to match the reference image.
+            for(int side=-1;side<=1;side+=2){
+                float ex=cx+side*rx*.39f, ey=faceY-ry*.06f;
+                paint(shade((int)(210+pulse*35),45,225,255),2.4f);
+                p.setShadowLayer(d(9),0,0,tone(20,205,255));
+                c.drawLine(d(ex-rx*.20f),d(ey),d(ex+rx*.20f),d(ey-ry*.025f),p);
+                p.clearShadowLayer();
             }
+            drawNexusTorso(c,cx,faceY+ry*.78f,Math.min(1f,scale),pulse);
+
+            // Animated reactor at the centre of the armour.
+            float coreY=faceY+ry*1.48f;
+            paint(shade((int)(45+pulse*20),20,205,255),1);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(2));
+            c.drawCircle(d(cx),d(coreY),d(38+pulse*3),p);
+            c.drawCircle(d(cx),d(coreY),d(29),p);
+            c.drawCircle(d(cx),d(coreY),d(19),p);
+            p.setStyle(Paint.Style.FILL);
+            paint(tone(30,205,255),1); p.setShadowLayer(d(15),0,0,tone(0,180,255));
+            c.drawCircle(d(cx),d(coreY),d(12),p); p.clearShadowLayer();
+            paint(Color.WHITE,1); c.drawCircle(d(cx),d(coreY),d(6),p);
+
+            // Listening display and central microphone control.
+            float listenY=Math.min(bottom-105,Math.max(coreY+68,h*.76f));
+            panel(c, w*.22f, listenY-34, w*.78f, listenY+29, shade(245,18,3,10));
+            paint(tone(255,35,65),2); p.setStyle(Paint.Style.STROKE);
+            c.drawRoundRect(new RectF(d(w*.22f),d(listenY-34),d(w*.78f),d(listenY+29)),d(13),d(13),p);
+            p.setStyle(Paint.Style.FILL);
+            String voiceLabel=voiceStandby?"STANDBY":(voiceSessionActive?(speechOutputActive?"NEXUS SPEAKING":"LISTENING"):"VOICE READY");
+            text(c,"≋  "+voiceLabel+"  ≋",cx-48,listenY-3,11,Color.WHITE,true);
+            text(c,voiceStandby?"Say “UNMUTE NEXUS”":(voiceSessionActive?"Speak now…":"Tap microphone to activate"),cx-37,listenY+17,7.5f,tone(210,215,225),false);
+
+            float micY=Math.min(bottom-25,listenY+94);
+            paint(shade(55,20,200,255),1); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.2f));
+            c.drawCircle(d(cx),d(micY),d(53),p); c.drawCircle(d(cx),d(micY),d(43),p);
+            paint(tone(255,30,65),2); c.drawCircle(d(cx),d(micY),d(37),p);
+            p.setStyle(Paint.Style.FILL);
+            paint(Color.WHITE,1);
+            c.drawRoundRect(new RectF(d(cx-5),d(micY-17),d(cx+5),d(micY+9)),d(5),d(5),p);
+            paint(Color.WHITE,2); p.setStyle(Paint.Style.STROKE);
+            c.drawArc(new RectF(d(cx-12),d(micY-13),d(cx+12),d(micY+14)),0,180,false,p);
+            c.drawLine(d(cx),d(micY+14),d(cx),d(micY+21),p);
+            c.drawLine(d(cx-7),d(micY+21),d(cx+7),d(micY+21),p);
+            p.setStyle(Paint.Style.FILL);
+
+            panel(c,7,micY-43,88,micY+45,shade(230,7,12,18));
+            paint(tone(255,35,65),1); c.drawCircle(d(24),d(micY-20),d(5),p);
+            text(c,voiceStandby?"STANDBY":"ONLINE",35,micY-17,7.5f,Color.WHITE,true);
+            text(c,"NEXUS READY",17,micY+4,6.2f,tone(190,205,215),false);
+            panel(c,w-91,micY-43,w-7,micY+45,shade(230,7,12,18));
+            text(c,"VOICE CONTROL",w-83,micY-22,6.5f,tone(190,225,235),true);
+            text(c,"✓ Wake word: NEXUS",w-83,micY-7,5.6f,tone(255,70,90),true);
+            text(c,"✓ Voice active",w-83,micY+8,5.6f,tone(255,70,90),true);
+            text(c,"✓ AI ready",w-83,micY+23,5.6f,tone(255,70,90),true);
+        }
+
+        private void drawNexusTorso(Canvas c,float cx,float top,float s,float pulse){
+            float shoulder=112*s, bottom=top+190*s;
+            android.graphics.Path armour=new android.graphics.Path();
+            armour.moveTo(d(cx-shoulder),d(top+28*s));
+            armour.lineTo(d(cx-shoulder*.55f),d(top));
+            armour.lineTo(d(cx),d(top+20*s));
+            armour.lineTo(d(cx+shoulder*.55f),d(top));
+            armour.lineTo(d(cx+shoulder),d(top+28*s));
+            armour.lineTo(d(cx+shoulder*.82f),d(bottom));
+            armour.lineTo(d(cx-shoulder*.82f),d(bottom)); armour.close();
+            paint(Color.WHITE,1);
+            p.setShader(new LinearGradient(d(cx-shoulder),d(top),d(cx+shoulder),d(bottom),
+                    new int[]{tone(42,55,68),tone(8,14,22),tone(52,66,78)},null,Shader.TileMode.CLAMP));
+            c.drawPath(armour,p); p.setShader(null);
+            paint(shade(190,65,190,220),1.2f); p.setStyle(Paint.Style.STROKE); c.drawPath(armour,p); p.setStyle(Paint.Style.FILL);
+            for(int side=-1;side<=1;side+=2){
+                line(c,cx+side*shoulder*.88f,top+33*s,cx+side*shoulder*.46f,top+75*s,tone(255,35,65),3);
+                line(c,cx+side*shoulder*.46f,top+75*s,cx+side*shoulder*.25f,bottom-20*s,tone(65,205,245),1.4f);
+                line(c,cx+side*shoulder*.72f,top+80*s,cx+side*shoulder*.58f,bottom-12*s,shade(140,180,210,225),1);
+            }
+            paint(shade((int)(130+pulse*50),25,205,255),1);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.5f));
+            c.drawArc(new RectF(d(cx-72*s),d(top+20*s),d(cx+72*s),d(top+164*s)),205,130,false,p);
+            p.setStyle(Paint.Style.FILL);
         }
 
         private void drawUltronFace(Canvas c, float cx, float cy, float rx, float ry,
