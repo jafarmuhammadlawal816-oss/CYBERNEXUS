@@ -306,6 +306,96 @@ public class MainActivity extends Activity {
             text(c,"✓ AI ready",w-83,micY+23,5.6f,tone(255,70,90),true);
         }
 
+        private void drawIronManLineArt(Canvas c, float cx, float cy, float scale, float pulse) {
+            c.save();
+            c.translate(d(cx), d(cy));
+            c.scale(scale, scale);
+            final int white=Color.rgb(220,239,246), cyan=Color.rgb(65,224,255);
+            final int gold=Color.rgb(255,190,75), red=Color.rgb(255,42,62);
+
+            // Technical halo and helmet silhouette.
+            paint(Color.argb(95,70,210,245),1.1f); p.setStyle(Paint.Style.STROKE);
+            c.drawArc(new RectF(-105,-112,105,98),205,130,false,p);
+            c.drawArc(new RectF(-96,-103,96,88),25,130,false,p); p.setStyle(Paint.Style.FILL);
+            android.graphics.Path head=new android.graphics.Path();
+            head.moveTo(-57,-88); head.lineTo(-29,-103); head.lineTo(0,-108);
+            head.lineTo(29,-103); head.lineTo(57,-88); head.lineTo(76,-49);
+            head.lineTo(68,20); head.lineTo(42,69); head.lineTo(0,88);
+            head.lineTo(-42,69); head.lineTo(-68,20); head.lineTo(-76,-49); head.close();
+            paint(Color.argb(25,170,205,220),1); c.drawPath(head,p);
+            paint(white,1.8f); p.setStyle(Paint.Style.STROKE); c.drawPath(head,p); p.setStyle(Paint.Style.FILL);
+
+            // Faceplate brow and cheek geometry.
+            android.graphics.Path brow=new android.graphics.Path();
+            brow.moveTo(-43,-82); brow.lineTo(0,-96); brow.lineTo(43,-82);
+            brow.lineTo(34,-42); brow.lineTo(-34,-42); brow.close();
+            paint(white,1.2f); p.setStyle(Paint.Style.STROKE); c.drawPath(brow,p); p.setStyle(Paint.Style.FILL);
+            for(int side=-1;side<=1;side+=2){
+                android.graphics.Path cheek=new android.graphics.Path();
+                cheek.moveTo(side*65,-42); cheek.lineTo(side*48,13);
+                cheek.lineTo(side*37,57); cheek.lineTo(side*19,73);
+                cheek.lineTo(side*28,25); cheek.close();
+                paint(white,1.3f); p.setStyle(Paint.Style.STROKE); c.drawPath(cheek,p); p.setStyle(Paint.Style.FILL);
+                line(c,side*67,-27,side*58,29,red,1.5f);
+                android.graphics.Path eye=new android.graphics.Path();
+                eye.moveTo(side*8,-25); eye.lineTo(side*48,-31);
+                eye.lineTo(side*36,-15); eye.lineTo(side*13,-13); eye.close();
+                paint(Color.argb(90,30,205,255),5); p.setStyle(Paint.Style.STROKE);
+                c.drawPath(eye,p); paint(cyan,2.1f); c.drawPath(eye,p); p.setStyle(Paint.Style.FILL);
+            }
+
+            // Nose, mouth grille and chin.
+            line(c,0,-7,0,36,white,1.2f);
+            android.graphics.Path mouth=new android.graphics.Path();
+            mouth.moveTo(-22,43); mouth.lineTo(-14,37); mouth.lineTo(14,37);
+            mouth.lineTo(22,43); mouth.lineTo(15,55); mouth.lineTo(-15,55); mouth.close();
+            paint(white,1.2f); p.setStyle(Paint.Style.STROKE); c.drawPath(mouth,p); p.setStyle(Paint.Style.FILL);
+            for(int i=-2;i<=2;i++) line(c,i*6,42,i*6,51,white,.75f);
+
+            // Neck and continuous shoulder/chest armour outline.
+            android.graphics.Path torso=new android.graphics.Path();
+            torso.moveTo(-30,78); torso.lineTo(-52,89); torso.lineTo(-91,112);
+            torso.lineTo(-105,147); torso.lineTo(-88,205); torso.lineTo(-57,220);
+            torso.lineTo(57,220); torso.lineTo(88,205); torso.lineTo(105,147);
+            torso.lineTo(91,112); torso.lineTo(52,89); torso.lineTo(30,78);
+            torso.lineTo(17,96); torso.lineTo(0,103); torso.lineTo(-17,96); torso.close();
+            paint(Color.argb(18,170,205,220),1); p.setStyle(Paint.Style.STROKE); c.drawPath(torso,p);
+            paint(white,1.5f); c.drawPath(torso,p); p.setStyle(Paint.Style.FILL);
+
+            for(int side=-1;side<=1;side+=2){
+                android.graphics.Path shoulder=new android.graphics.Path();
+                shoulder.moveTo(side*35,91); shoulder.lineTo(side*78,103);
+                shoulder.lineTo(side*96,137); shoulder.lineTo(side*78,154);
+                shoulder.lineTo(side*48,135); shoulder.close();
+                paint(white,1.2f); p.setStyle(Paint.Style.STROKE); c.drawPath(shoulder,p); p.setStyle(Paint.Style.FILL);
+                line(c,side*48,104,side*78,137,gold,1.4f);
+                line(c,side*65,155,side*55,196,white,1.1f);
+                line(c,side*85,164,side*91,197,cyan,.9f);
+            }
+
+            // Central chest plate and luminous arc reactor.
+            android.graphics.Path chest=new android.graphics.Path();
+            chest.moveTo(-48,112); chest.lineTo(-28,98); chest.lineTo(0,108);
+            chest.lineTo(28,98); chest.lineTo(48,112); chest.lineTo(38,185);
+            chest.lineTo(0,207); chest.lineTo(-38,185); chest.close();
+            paint(white,1.45f); p.setStyle(Paint.Style.STROKE); c.drawPath(chest,p); p.setStyle(Paint.Style.FILL);
+            line(c,-28,119,-19,178,gold,1); line(c,28,119,19,178,gold,1);
+            float glow=.65f+.35f*pulse;
+            paint(Color.argb((int)(100*glow),45,210,255),5); p.setStyle(Paint.Style.STROKE);
+            c.drawCircle(0,155,28,p); paint(cyan,1.8f); c.drawCircle(0,155,22,p);
+            paint(Color.argb(150,70,220,255),1); c.drawCircle(0,155,15,p);
+            paint(Color.WHITE,1); c.drawCircle(0,155,8,p); p.setStyle(Paint.Style.FILL);
+            for(int i=0;i<8;i++){
+                double a=Math.PI*2*i/8.0;
+                float x=(float)Math.cos(a), y=(float)Math.sin(a);
+                line(c,x*29,y*29+155,x*34,y*34+155,gold,1);
+            }
+            // Side HUD brackets.
+            line(c,-120,100,-120,175,white,1.3f); line(c,-120,100,-109,89,white,1.3f);
+            line(c,120,100,120,175,white,1.3f); line(c,120,100,109,89,white,1.3f);
+            c.restore();
+        }
+
         private void drawNexusTorso(Canvas c,float cx,float top,float s,float pulse){
             // Layered gunmetal Iron Man-style chest and shoulder armour.
             float shoulder=119*s, bottom=top+194*s;
