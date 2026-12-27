@@ -142,31 +142,31 @@ public final class Nexus3DView extends GLSurfaceView {
                     0f, 0.018f, 0.025f, 0.035f, 0f);
 
             // Neck and red/gold upper-body armour.
-            draw(sphere, 0f, -0.155f, -0.015f, 0.17f, 0.13f, 0.14f,
+            draw(sphere, 0f, -0.105f, -0.015f, 0.15f, 0.09f, 0.12f,
                     0f, 0.25f, 0.035f, 0.045f, 0.02f);
-            draw(sphere, 0f, -0.405f + breathe, -0.025f, 0.405f, 0.315f, 0.17f,
+            draw(sphere, 0f, -0.275f + breathe, -0.025f, 0.365f, 0.225f, 0.15f,
                     0f, 0.62f, 0.035f, 0.045f, 0.02f);
             for (int side = -1; side <= 1; side += 2) {
-                draw(sphere, side * 0.315f, -0.285f, -0.015f, 0.17f, 0.205f, 0.16f,
+                draw(sphere, side * 0.292f, -0.215f, -0.015f, 0.145f, 0.145f, 0.14f,
                         side * 12f, 0.69f, 0.045f, 0.05f, 0.04f);
-                draw(sphere, side * 0.265f, -0.49f, 0.105f, 0.12f, 0.19f, 0.065f,
+                draw(sphere, side * 0.245f, -0.36f, 0.105f, 0.10f, 0.12f, 0.055f,
                         side * -14f, 0.93f, 0.48f, 0.15f, 0.05f);
             }
             // Gold central breastplate and layered bevels.
-            draw(sphere, 0f, -0.405f, 0.125f, 0.245f, 0.235f, 0.075f,
+            draw(sphere, 0f, -0.295f, 0.125f, 0.225f, 0.155f, 0.065f,
                     0f, 0.95f, 0.55f, 0.18f, 0.07f);
-            draw(sphere, 0f, -0.22f, 0.145f, 0.23f, 0.055f, 0.045f,
+            draw(sphere, 0f, -0.17f, 0.145f, 0.21f, 0.04f, 0.04f,
                     0f, 0.96f, 0.65f, 0.22f, 0.04f);
 
             // Glowing cyan arc reactor: toroidal rings plus a luminous central lens.
             float pulse = 0.86f + 0.14f * (float) Math.sin(t * 3.2f);
-            draw(torus, 0f, -0.365f, 0.235f, 0.145f, 0.145f, 0.024f,
+            draw(torus, 0f, -0.285f, 0.235f, 0.135f, 0.135f, 0.024f,
                     0f, 0.05f, 0.72f, 1f, 0.72f);
-            draw(torus, 0f, -0.365f, 0.255f, 0.112f, 0.112f, 0.016f,
+            draw(torus, 0f, -0.285f, 0.255f, 0.105f, 0.105f, 0.016f,
                     0f, 0.10f, 0.88f, 1f, 0.9f);
-            draw(sphere, 0f, -0.365f, 0.265f, 0.073f, 0.073f, 0.035f,
+            draw(sphere, 0f, -0.285f, 0.265f, 0.068f, 0.068f, 0.035f,
                     0f, 0.55f, 0.94f, 1f, pulse);
-            draw(sphere, 0f, -0.365f, 0.297f, 0.036f, 0.036f, 0.018f,
+            draw(sphere, 0f, -0.285f, 0.297f, 0.034f, 0.034f, 0.018f,
                     0f, 0.92f, 0.98f, 1f, 1f);
         }
 
