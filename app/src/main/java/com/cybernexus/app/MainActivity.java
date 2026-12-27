@@ -1009,8 +1009,12 @@ public class MainActivity extends Activity {
                     if (audioFile != null) audioFile.delete();
                     android.util.Log.w("CYBERNEXUS", "NEXUS speech unavailable: " + ex.getMessage());
                     runOnUiThread(() -> {
+                        speechOutputActive = false;
                         aiStatus = "CONNECTED · VOICE UNAVAILABLE";
                         invalidate();
+                        if (voiceSessionActive && !listeningNow) {
+                            voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
+                        }
                     });
                 } finally {
                     if (connection != null) connection.disconnect();
