@@ -266,6 +266,7 @@ public class MainActivity extends Activity {
             text(c,"⌁  "+networkType,w-83,294,6,Color.WHITE,false);
             text(c,"◆  SYNCED",w-83,310,6,Color.WHITE,false);
 
+            // Reference palette: gunmetal Iron Man armour, cyan eyes/reactor, red HUD frame.
             // Helmet and upper body occupy the visual centre.
             drawUltronFace(c,cx,faceY,rx,ry,pulse,now);
             // Cyan optical highlights to match the reference image.
