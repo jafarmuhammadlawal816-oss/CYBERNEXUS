@@ -989,9 +989,10 @@ public class MainActivity extends Activity {
                             speechOutputActive = true;
                             player.setDataSource(readyFile.getAbsolutePath());
                             player.setOnPreparedListener(mp -> {
-                                if (!voiceSessionActive) { finishVoicePlayback(mp, readyFile); return; }
                                 mp.start();
-                                updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+                                if (voiceSessionActive) {
+                                    updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+                                }
                             });
                             player.setOnCompletionListener(mp -> finishVoicePlayback(mp, readyFile));
                             player.setOnErrorListener((mp, what, extra) -> { finishVoicePlayback(mp, readyFile); return true; });
@@ -1019,11 +1020,21 @@ public class MainActivity extends Activity {
 
 
         private void pauseListeningForSpeech() {
-            if (!voiceSessionActive || speechOutputActive) return;
+            if (speechOutputActive) return;
             speechOutputActive = true;
             listeningNow = false;
-            if (speechRecognizer != null) { try { speechRecognizer.cancel(); } catch (Exception ignored) {} }
-            updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+            // Remove every pending restart before stopping recognition.
+            voiceHandler.removeCallbacksAndMessages(null);
+            // cancel() alone can leave Android's recognizer callbacks alive.
+            // Destroy it completely; a fresh instance is created after playback.
+            if (speechRecognizer != null) {
+                try { speechRecognizer.cancel(); } catch (Exception ignored) {}
+                try { speechRecognizer.destroy(); } catch (Exception ignored) {}
+                speechRecognizer = null;
+            }
+            if (voiceSessionActive) {
+                updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+            }
         }
 
         private void finishVoicePlayback(MediaPlayer player, File audioFile) {
@@ -1033,7 +1044,10 @@ public class MainActivity extends Activity {
             speechOutputActive = false;
             if (voiceSessionActive) {
                 updateVoiceStatus(voiceStandby ? "STANDBY · SAY “UNMUTE NEXUS”" : "LISTENING · READY FOR COMMANDS");
-                voiceHandler.postDelayed(() -> { if (voiceSessionActive && !speechOutputActive && !listeningNow) beginVoiceRecognition(); }, 650);
+                // Give the audio output a short tail-off, then create a new recognizer.
+                voiceHandler.postDelayed(() -> {
+                    if (voiceSessionActive && !speechOutputActive && !listeningNow) beginVoiceRecognition();
+                }, 900);
             }
         }
 
