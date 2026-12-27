@@ -268,8 +268,8 @@ public class MainActivity extends Activity {
             text(c,"⌁  "+networkType,w-83,294,6,Color.WHITE,false);
             text(c,"◆  SYNCED",w-83,310,6,Color.WHITE,false);
 
-            // The hero and reactor are rendered by Nexus3DView using OpenGL ES.
-            // Keep this anchor for the HUD's existing voice-panel positioning.
+            // Hero artwork is drawn directly inside this HUD, not layered above it.
+            drawIronManLineArt(c, cx, faceY, scale, pulse);
             float coreY=faceY+ry*1.48f;
 
             // Listening display and central microphone control.
