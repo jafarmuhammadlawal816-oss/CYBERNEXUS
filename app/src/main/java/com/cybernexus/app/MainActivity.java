@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
             text(c, "v2.0  /  CORE", 51, 128, 7.5f, tone(255,45,70), true);
             paint(tone(255,35,75),1); p.setStyle(Paint.Style.STROKE);
             c.drawCircle(d(29),d(108),d(17),p); p.setStyle(Paint.Style.FILL);
-            paint(tone(50,210,245),1.4f); p.setStyle(Paint.Style.STROKE);
+            paint(Color.rgb(50,210,245),1.4f); p.setStyle(Paint.Style.STROKE);
             c.drawCircle(d(29),d(108),d(12),p); p.setStyle(Paint.Style.FILL);
             paint(tone(50,210,245),1); c.drawCircle(d(29),d(108),d(3),p);
 
@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
             // Cyan optical highlights to match the reference image.
             for(int side=-1;side<=1;side+=2){
                 float ex=cx+side*rx*.39f, ey=faceY-ry*.06f;
-                paint(shade((int)(210+pulse*35),45,225,255),2.4f);
+                paint(Color.argb((int)(210+pulse*35),45,225,255),2.4f);
                 p.setShadowLayer(d(9),0,0,tone(20,205,255));
                 c.drawLine(d(ex-rx*.20f),d(ey),d(ex+rx*.20f),d(ey-ry*.025f),p);
                 p.clearShadowLayer();
@@ -280,13 +280,13 @@ public class MainActivity extends Activity {
 
             // Animated reactor at the centre of the armour.
             float coreY=faceY+ry*1.48f;
-            paint(shade((int)(45+pulse*20),20,205,255),1);
+            paint(Color.argb((int)(65+pulse*30),20,205,255),1);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(2));
             c.drawCircle(d(cx),d(coreY),d(38+pulse*3),p);
             c.drawCircle(d(cx),d(coreY),d(29),p);
             c.drawCircle(d(cx),d(coreY),d(19),p);
             p.setStyle(Paint.Style.FILL);
-            paint(tone(30,205,255),1); p.setShadowLayer(d(15),0,0,tone(0,180,255));
+            paint(Color.rgb(30,205,255),1); p.setShadowLayer(d(15),0,0,tone(0,180,255));
             c.drawCircle(d(cx),d(coreY),d(12),p); p.clearShadowLayer();
             paint(Color.WHITE,1); c.drawCircle(d(cx),d(coreY),d(6),p);
 
@@ -301,7 +301,7 @@ public class MainActivity extends Activity {
             text(c,voiceStandby?"Say “UNMUTE NEXUS”":(voiceSessionActive?"Speak now…":"Tap microphone to activate"),cx-37,listenY+17,7.5f,tone(210,215,225),false);
 
             float micY=Math.min(bottom-25,listenY+94);
-            paint(shade(55,20,200,255),1); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.2f));
+            paint(Color.argb(55,20,200,255),1); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.2f));
             c.drawCircle(d(cx),d(micY),d(53),p); c.drawCircle(d(cx),d(micY),d(43),p);
             paint(tone(255,30,65),2); c.drawCircle(d(cx),d(micY),d(37),p);
             p.setStyle(Paint.Style.FILL);
@@ -325,28 +325,74 @@ public class MainActivity extends Activity {
         }
 
         private void drawNexusTorso(Canvas c,float cx,float top,float s,float pulse){
-            float shoulder=112*s, bottom=top+190*s;
-            android.graphics.Path armour=new android.graphics.Path();
-            armour.moveTo(d(cx-shoulder),d(top+28*s));
-            armour.lineTo(d(cx-shoulder*.55f),d(top));
-            armour.lineTo(d(cx),d(top+20*s));
-            armour.lineTo(d(cx+shoulder*.55f),d(top));
-            armour.lineTo(d(cx+shoulder),d(top+28*s));
-            armour.lineTo(d(cx+shoulder*.82f),d(bottom));
-            armour.lineTo(d(cx-shoulder*.82f),d(bottom)); armour.close();
+            // Layered gunmetal Iron Man-style chest and shoulder armour.
+            float shoulder=119*s, bottom=top+194*s;
+            android.graphics.Path torso=new android.graphics.Path();
+            torso.moveTo(d(cx-shoulder),d(top+34*s));
+            torso.lineTo(d(cx-shoulder*.79f),d(top+13*s));
+            torso.lineTo(d(cx-shoulder*.40f),d(top-3*s));
+            torso.lineTo(d(cx-shoulder*.18f),d(top+22*s));
+            torso.lineTo(d(cx),d(top+30*s));
+            torso.lineTo(d(cx+shoulder*.18f),d(top+22*s));
+            torso.lineTo(d(cx+shoulder*.40f),d(top-3*s));
+            torso.lineTo(d(cx+shoulder*.79f),d(top+13*s));
+            torso.lineTo(d(cx+shoulder),d(top+34*s));
+            torso.lineTo(d(cx+shoulder*.88f),d(bottom-12*s));
+            torso.lineTo(d(cx+shoulder*.56f),d(bottom));
+            torso.lineTo(d(cx-shoulder*.56f),d(bottom));
+            torso.lineTo(d(cx-shoulder*.88f),d(bottom-12*s));
+            torso.close();
             paint(Color.WHITE,1);
             p.setShader(new LinearGradient(d(cx-shoulder),d(top),d(cx+shoulder),d(bottom),
-                    new int[]{tone(42,55,68),tone(8,14,22),tone(52,66,78)},null,Shader.TileMode.CLAMP));
-            c.drawPath(armour,p); p.setShader(null);
-            paint(shade(190,65,190,220),1.2f); p.setStyle(Paint.Style.STROKE); c.drawPath(armour,p); p.setStyle(Paint.Style.FILL);
+                    new int[]{Color.rgb(105,119,133),Color.rgb(25,34,45),Color.rgb(5,10,17),Color.rgb(91,105,119)},
+                    null,Shader.TileMode.CLAMP));
+            c.drawPath(torso,p); p.setShader(null);
+            paint(Color.rgb(118,211,239),1.25f); p.setStyle(Paint.Style.STROKE); c.drawPath(torso,p); p.setStyle(Paint.Style.FILL);
+
+            // Separate shoulder caps with bright metallic bevels.
             for(int side=-1;side<=1;side+=2){
-                line(c,cx+side*shoulder*.88f,top+33*s,cx+side*shoulder*.46f,top+75*s,tone(255,35,65),3);
-                line(c,cx+side*shoulder*.46f,top+75*s,cx+side*shoulder*.25f,bottom-20*s,tone(65,205,245),1.4f);
-                line(c,cx+side*shoulder*.72f,top+80*s,cx+side*shoulder*.58f,bottom-12*s,shade(140,180,210,225),1);
+                android.graphics.Path shoulderPlate=new android.graphics.Path();
+                shoulderPlate.moveTo(d(cx+side*shoulder*.98f),d(top+37*s));
+                shoulderPlate.lineTo(d(cx+side*shoulder*.78f),d(top+7*s));
+                shoulderPlate.lineTo(d(cx+side*shoulder*.43f),d(top+27*s));
+                shoulderPlate.lineTo(d(cx+side*shoulder*.53f),d(top+68*s));
+                shoulderPlate.lineTo(d(cx+side*shoulder*.91f),d(top+83*s));
+                shoulderPlate.close();
+                paint(Color.WHITE,1);
+                p.setShader(new LinearGradient(d(cx),d(top),d(cx+side*shoulder),d(top+75*s),
+                        new int[]{Color.rgb(120,139,154),Color.rgb(18,28,40),Color.rgb(3,8,14)},
+                        null,Shader.TileMode.CLAMP));
+                c.drawPath(shoulderPlate,p); p.setShader(null);
+                paint(Color.rgb(155,211,230),1); p.setStyle(Paint.Style.STROKE); c.drawPath(shoulderPlate,p); p.setStyle(Paint.Style.FILL);
+                line(c,cx+side*shoulder*.78f,top+21*s,cx+side*shoulder*.52f,top+58*s,Color.rgb(255,35,63),2.8f);
+                line(c,cx+side*shoulder*.49f,top+72*s,cx+side*shoulder*.34f,bottom-22*s,Color.rgb(91,207,239),1.4f);
             }
-            paint(shade((int)(130+pulse*50),25,205,255),1);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.5f));
-            c.drawArc(new RectF(d(cx-72*s),d(top+20*s),d(cx+72*s),d(top+164*s)),205,130,false,p);
+
+            // Central segmented breastplate and dark recessed panels.
+            android.graphics.Path breast=new android.graphics.Path();
+            breast.moveTo(d(cx-62*s),d(top+34*s));
+            breast.lineTo(d(cx-35*s),d(top+19*s));
+            breast.lineTo(d(cx),d(top+31*s));
+            breast.lineTo(d(cx+35*s),d(top+19*s));
+            breast.lineTo(d(cx+62*s),d(top+34*s));
+            breast.lineTo(d(cx+48*s),d(top+116*s));
+            breast.lineTo(d(cx),d(top+145*s));
+            breast.lineTo(d(cx-48*s),d(top+116*s));
+            breast.close();
+            paint(Color.WHITE,1);
+            p.setShader(new LinearGradient(d(cx-62*s),d(top),d(cx+62*s),d(top+145*s),
+                    new int[]{Color.rgb(74,93,109),Color.rgb(8,17,27),Color.rgb(37,53,68)},
+                    null,Shader.TileMode.CLAMP));
+            c.drawPath(breast,p); p.setShader(null);
+            paint(Color.rgb(100,194,222),1); p.setStyle(Paint.Style.STROKE); c.drawPath(breast,p); p.setStyle(Paint.Style.FILL);
+            for(int side=-1;side<=1;side+=2){
+                line(c,cx+side*53*s,top+48*s,cx+side*39*s,top+111*s,Color.rgb(161,198,216),1.2f);
+                line(c,cx+side*25*s,top+52*s,cx+side*18*s,top+107*s,Color.rgb(48,91,116),1);
+            }
+            paint(Color.rgb(91,220,255),1);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(2*s));
+            c.drawArc(new RectF(d(cx-77*s),d(top+24*s),d(cx+77*s),d(top+178*s)),205,130,false,p);
+            c.drawArc(new RectF(d(cx-94*s),d(top+33*s),d(cx+94*s),d(top+163*s)),25,130,false,p);
             p.setStyle(Paint.Style.FILL);
         }
 
@@ -358,11 +404,11 @@ public class MainActivity extends Activity {
             // Holographic aura and rotating targeting rings.
             paint(Color.TRANSPARENT, 1);
             p.setShader(new RadialGradient(d(cx), d(cy), d(ry * 1.55f),
-                    new int[]{shade(48, 255, 20, 42), shade(18, 190, 8, 25), Color.TRANSPARENT},
+                    new int[]{Color.argb(78, 20, 205, 255), Color.argb(24, 0, 110, 180), Color.TRANSPARENT},
                     null, Shader.TileMode.CLAMP));
             c.drawCircle(d(cx), d(cy), d(ry * 1.55f), p);
             p.setShader(null);
-            paint(shade(95, 255, 35, 62), 1f);
+            paint(Color.argb(105, 45, 215, 255), 1f);
             p.setStyle(Paint.Style.STROKE);
             c.drawOval(new RectF(d(cx-rx*1.16f), d(cy-ry*1.08f), d(cx+rx*1.16f), d(cy+ry*1.08f)), p);
             p.setStyle(Paint.Style.FILL);
@@ -422,9 +468,9 @@ public class MainActivity extends Activity {
             // Eye sockets and animated red optical cores.
             for (int side=-1; side<=1; side+=2) {
                 float ex=cx+side*rx*.39f, ey=cy-ry*.06f;
-                paint(shade((int)(70+glow*35),255,0,28),1);
+                paint(Color.argb((int)(70+glow*35), 0, 190, 255),1);
                 p.setShader(new RadialGradient(d(ex),d(ey),d(rx*.39f),
-                        new int[]{shade(120,255,0,25),shade(42,255,0,20),Color.TRANSPARENT},
+                        new int[]{Color.argb(150, 0, 210, 255),Color.argb(55, 0, 130, 220),Color.TRANSPARENT},
                         null,Shader.TileMode.CLAMP));
                 c.drawCircle(d(ex),d(ey),d(rx*.39f),p); p.setShader(null);
                 android.graphics.Path socket=new android.graphics.Path();
@@ -434,11 +480,11 @@ public class MainActivity extends Activity {
                 socket.lineTo(d(ex+rx*.19f),d(ey+ry*.035f));
                 socket.lineTo(d(ex-rx*.16f),d(ey+ry*.045f)); socket.close();
                 paint(Color.BLACK,1); c.drawPath(socket,p);
-                paint(shade((int)(190+glow*60),255,35,53),1);
-                p.setShadowLayer(d(10),0,0,Color.RED);
+                paint(Color.argb((int)(190+glow*60), 55, 230, 255),1);
+                p.setShadowLayer(d(12),0,0,Color.rgb(0,205,255));
                 c.drawLine(d(ex-rx*.19f),d(ey),d(ex+rx*.20f),d(ey-ry*.035f),p);
                 p.clearShadowLayer();
-                paint(Color.WHITE,1); c.drawCircle(d(ex+side*rx*.035f),d(ey-ry*.015f),d(1.6f),p);
+                paint(Color.WHITE,1); c.drawCircle(d(ex+side*rx*.035f),d(ey-ry*.015f),d(1.8f),p);
                 // Brow ridge gives the face a severe, focused expression.
                 line(c,ex-rx*.34f,ey-ry*.17f,ex+rx*.22f,ey-ry*.21f,shade(210,205,207,214),3);
             }
