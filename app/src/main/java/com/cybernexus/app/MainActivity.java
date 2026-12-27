@@ -1408,6 +1408,19 @@ public class MainActivity extends Activity {
                     break;
                 }
             }
+
+            // Explicit voice intent opens the camera; the user remains in control of capture.
+            if (command.equals("take a look at this")
+                    || command.equals("look at this")
+                    || command.equals("take a look")
+                    || command.equals("open vision")
+                    || command.equals("start vision")
+                    || command.equals("analyse what you see")
+                    || command.equals("analyze what you see")
+                    || command.equals("scan this with your camera")) {
+                startVisionCapture();
+                return;
+            }
             if (!command.isEmpty()) sendAiMessage(command);
         }
 
