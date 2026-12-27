@@ -20,8 +20,12 @@ import android.net.LinkProperties;
 import android.media.MediaPlayer;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import android.os.Bundle;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -100,6 +104,8 @@ public class MainActivity extends Activity {
         private TextView chatTranscriptView;
         private ScrollView chatScrollView;
         private boolean aiBusy = false;
+        private static final int VISION_REQUEST = 732;
+        private boolean visionBusy = false;
 
         NexusView() {
             super(MainActivity.this);
@@ -225,6 +231,8 @@ public class MainActivity extends Activity {
             float ry = 132f * faceScale;
             drawUltronFace(c, cx, cy, rx, ry, pulse, now);
 
+            text(c, "TAP THE CENTRAL CORE TO ACTIVATE NEXUS VISION", 18, cy + ry + 9, 6.5f,
+                    tone(255, 105, 125), true);
             text(c, "N E X U S   //   NEURAL COMMAND", 18, cy + ry + 18, 7,
                     tone(190, 195, 205), true);
             line(c, 18, cy + ry + 27, w - 18, cy + ry + 27, shade(90, 255, 38, 65), .8f);
@@ -773,6 +781,115 @@ public class MainActivity extends Activity {
             if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.78));}
         }
 
+
+        private void startVisionCapture() {
+            if (visionBusy) {
+                showNexusMessage("NEXUS VISION", "NEXUS is still analysing the previous image.", "UNDERSTOOD");
+                return;
+            }
+            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS Vision setup")
+                        .setMessage("Connect your Cloudflare Worker first. Image analysis uses your existing GROQ_API_KEY; no separate API key is required.")
+                        .setPositiveButton("Configure", (dialog, which) -> configureAiEndpoint())
+                        .setNegativeButton("Later", null).show();
+                return;
+            }
+            try {
+                Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                if (camera.resolveActivity(getPackageManager()) == null) {
+                    showNexusMessage("CAMERA UNAVAILABLE", "No camera application is available on this device.", "CLOSE");
+                    return;
+                }
+                MainActivity.this.startActivityForResult(camera, VISION_REQUEST);
+            } catch (Exception ex) {
+                showNexusMessage("CAMERA ERROR", "Unable to open the camera: " + ex.getMessage(), "CLOSE");
+            }
+        }
+
+        void analyseCapturedImage(Intent data) {
+            if (data == null || data.getExtras() == null) {
+                showNexusMessage("NO IMAGE CAPTURED", "The camera did not return an image. Please try again.", "CLOSE");
+                return;
+            }
+            Object value = data.getExtras().get("data");
+            if (!(value instanceof Bitmap)) {
+                showNexusMessage("IMAGE UNAVAILABLE", "The camera returned no readable preview image.", "CLOSE");
+                return;
+            }
+            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) return;
+            Bitmap original = (Bitmap) value;
+            Bitmap scaled = original;
+            try {
+                int maxSide = Math.max(original.getWidth(), original.getHeight());
+                if (maxSide > 1280) {
+                    float scale = 1280f / maxSide;
+                    scaled = Bitmap.createScaledBitmap(original,
+                            Math.max(1, Math.round(original.getWidth() * scale)),
+                            Math.max(1, Math.round(original.getHeight() * scale)), true);
+                }
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, bytes);
+                String imageBase64 = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+                if (scaled != original) scaled.recycle();
+                original.recycle();
+                visionBusy = true;
+                aiStatus = "NEXUS VISION · ANALYSING IMAGE";
+                aiReply = "Examining the captured image…";
+                invalidate();
+                final String encodedImage = imageBase64;
+                aiExecutor.execute(() -> {
+                    HttpURLConnection connection = null;
+                    try {
+                        connection = (HttpURLConnection) new URL(aiEndpoint + "/vision").openConnection();
+                        connection.setRequestMethod("POST");
+                        connection.setConnectTimeout(20000);
+                        connection.setReadTimeout(90000);
+                        connection.setDoOutput(true);
+                        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                        JSONObject payload = new JSONObject()
+                                .put("image", encodedImage)
+                                .put("question", "Describe the visible objects, scene and any readable text. Be specific, distinguish observations from guesses, and do not identify people.");
+                        try (OutputStream out = connection.getOutputStream()) {
+                            out.write(payload.toString().getBytes("UTF-8"));
+                        }
+                        int code = connection.getResponseCode();
+                        java.io.InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                        StringBuilder response = new StringBuilder();
+                        if (stream != null) {
+                            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+                                String line;
+                                while ((line = reader.readLine()) != null) response.append(line);
+                            }
+                        }
+                        JSONObject result = new JSONObject(response.toString());
+                        if (code < 200 || code >= 300) throw new Exception(result.optString("error", "Vision service returned HTTP " + code));
+                        String reply = result.optString("reply", "I could not interpret that image.");
+                        runOnUiThread(() -> {
+                            visionBusy = false;
+                            aiStatus = "VISION ANALYSIS COMPLETE · VOICE READY";
+                            aiReply = reply;
+                            invalidate();
+                            showNexusMessage("NEXUS VISION ANALYSIS", reply, "CONTINUE");
+                            speakReply(reply);
+                        });
+                    } catch (Exception ex) {
+                        runOnUiThread(() -> {
+                            visionBusy = false;
+                            aiStatus = "VISION ANALYSIS FAILED";
+                            aiReply = ex.getMessage() == null ? "Unable to analyse this image." : ex.getMessage();
+                            invalidate();
+                            showNexusMessage("VISION LINK ERROR", aiReply, "CLOSE");
+                        });
+                    } finally {
+                        if (connection != null) connection.disconnect();
+                    }
+                });
+            } catch (Exception ex) {
+                visionBusy = false;
+                showNexusMessage("IMAGE PROCESSING ERROR", ex.getMessage() == null ? "Unable to prepare the captured image." : ex.getMessage(), "CLOSE");
+            }
+        }
+
         private void sendAiMessage(String message) {
             if(message.isEmpty()) return;
             if(message.length()>2000) {
@@ -1087,6 +1204,7 @@ public class MainActivity extends Activity {
                     invalidate();return true;
                 }
                 float x=e.getX()/density,y=e.getY()/density;
+                if(selected==0 && x>w*.28f && x<w*.72f && y>125 && y<430){startVisionCapture();return true;}
                 if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
                 if(selected==3 && y>190 && y<275){showThreatLookup();return true;}
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
@@ -1096,6 +1214,13 @@ public class MainActivity extends Activity {
                 return true;
             }
             return true;
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 732 && resultCode == RESULT_OK && nexusView != null) {
+            nexusView.analyseCapturedImage(data);
         }
     }
 
