@@ -1270,7 +1270,7 @@ public class MainActivity extends Activity {
                                     "Speech was generated but could not be played: "
                                             + playbackError.getMessage(),
                                     "CLOSE");
-                            if (voiceSessionActive && !voiceStandby) {
+                            if (voiceSessionActive) {
                                 voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
                             }
                         }
