@@ -33,6 +33,8 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.graphics.PixelFormat;
 import android.widget.ScrollView;
 import android.graphics.Shader;
 import android.text.InputType;
@@ -69,7 +71,15 @@ public class MainActivity extends Activity {
         window.setStatusBarColor(Color.rgb(8, 3, 8));
         window.setNavigationBarColor(Color.rgb(8, 3, 8));
         nexusView = new NexusView();
-        setContentView(nexusView);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(nexusView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        Nexus3DView hero3D = new Nexus3DView(this);
+        root.addView(hero3D, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        hero3D.setOnTouchListener((view, event) -> nexusView.dispatchTouchEvent(event));
+        setContentView(root);
+        hero3D.onResume();
     }
 
     private final class NexusView extends View {
@@ -266,22 +276,9 @@ public class MainActivity extends Activity {
             text(c,"⌁  "+networkType,w-83,294,6,Color.WHITE,false);
             text(c,"◆  SYNCED",w-83,310,6,Color.WHITE,false);
 
-            // Reference palette: gunmetal Iron Man armour, cyan eyes/reactor, red HUD frame.
-            // Helmet and upper body occupy the visual centre.
-            drawIronManHelmet(c,cx,faceY,rx,ry,pulse,now);
-            drawNexusTorso(c,cx,faceY+ry*.78f,Math.min(1f,scale),pulse);
-
-            // Animated reactor at the centre of the armour.
+            // The hero and reactor are rendered by Nexus3DView using OpenGL ES.
+            // Keep this anchor for the HUD's existing voice-panel positioning.
             float coreY=faceY+ry*1.48f;
-            paint(Color.argb((int)(65+pulse*30),20,205,255),1);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(2));
-            c.drawCircle(d(cx),d(coreY),d(38+pulse*3),p);
-            c.drawCircle(d(cx),d(coreY),d(29),p);
-            c.drawCircle(d(cx),d(coreY),d(19),p);
-            p.setStyle(Paint.Style.FILL);
-            paint(Color.rgb(30,205,255),1); p.setShadowLayer(d(15),0,0,tone(0,180,255));
-            c.drawCircle(d(cx),d(coreY),d(12),p); p.clearShadowLayer();
-            paint(Color.WHITE,1); c.drawCircle(d(cx),d(coreY),d(6),p);
 
             // Listening display and central microphone control.
             float listenY=Math.min(bottom-105,Math.max(coreY+68,h*.76f));
