@@ -1334,7 +1334,8 @@ public class MainActivity extends Activity {
                     invalidate();return true;
                 }
                 float x=e.getX()/density,y=e.getY()/density;
-                if(selected==0 && x>w*.28f && x<w*.72f && y>125 && y<430){startVisionCapture();return true;}
+                if(selected==0 && x>w*.36f && x<w*.64f && y>h-185){showVoiceControl();return true;}
+                if(selected==0 && x>w*.28f && x<w*.72f && y>125 && y<h-185){startVisionCapture();return true;}
                 if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
                 if(selected==3 && y>190 && y<275){showThreatLookup();return true;}
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
