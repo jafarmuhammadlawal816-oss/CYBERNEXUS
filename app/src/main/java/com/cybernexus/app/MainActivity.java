@@ -946,7 +946,7 @@ public class MainActivity extends Activity {
 
         private void speakReply(String reply) {
             if (reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.isEmpty()) return;
-            runOnUiThread(() -> pauseListeningForSpeech());
+            pauseListeningForSpeech();
             aiExecutor.execute(() -> {
                 HttpURLConnection connection = null;
                 File audioFile = null;
