@@ -99,7 +99,7 @@ export default {
           body: JSON.stringify({
             model: env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b",
             messages: [
-              { role: "system", content: SYSTEM_PROMPT + "\\n\\nVISION RULES: Describe only what is visibly supported. State uncertainty. Do not identify people, infer sensitive personal traits, or claim details that cannot be seen." },
+              { role: "system", content: SYSTEM_PROMPT + "\n\nVISION RULES: Describe only what is visibly supported. State uncertainty. Do not identify people, infer sensitive personal traits, or claim details that cannot be seen." },
               { role: "user", content: [
                 { type: "text", text: question },
                 { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } }
