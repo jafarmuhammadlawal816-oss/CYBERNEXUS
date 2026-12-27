@@ -268,15 +268,7 @@ public class MainActivity extends Activity {
 
             // Reference palette: gunmetal Iron Man armour, cyan eyes/reactor, red HUD frame.
             // Helmet and upper body occupy the visual centre.
-            drawUltronFace(c,cx,faceY,rx,ry,pulse,now);
-            // Cyan optical highlights to match the reference image.
-            for(int side=-1;side<=1;side+=2){
-                float ex=cx+side*rx*.39f, ey=faceY-ry*.06f;
-                paint(Color.argb((int)(210+pulse*35),45,225,255),2.4f);
-                p.setShadowLayer(d(9),0,0,tone(20,205,255));
-                c.drawLine(d(ex-rx*.20f),d(ey),d(ex+rx*.20f),d(ey-ry*.025f),p);
-                p.clearShadowLayer();
-            }
+            drawIronManHelmet(c,cx,faceY,rx,ry,pulse,now);
             drawNexusTorso(c,cx,faceY+ry*.78f,Math.min(1f,scale),pulse);
 
             // Animated reactor at the centre of the armour.
@@ -397,134 +389,130 @@ public class MainActivity extends Activity {
             p.setStyle(Paint.Style.FILL);
         }
 
-        private void drawUltronFace(Canvas c, float cx, float cy, float rx, float ry,
-                                    float pulse, long now) {
+        private void drawIronManHelmet(Canvas c, float cx, float cy, float rx, float ry,
+                                        float pulse, long now) {
             c.save();
-            float glow = .72f + pulse * .28f;
+            float glow=.78f+pulse*.22f;
 
-            // Holographic aura and rotating targeting rings.
-            paint(Color.TRANSPARENT, 1);
-            p.setShader(new RadialGradient(d(cx), d(cy), d(ry * 1.55f),
-                    new int[]{Color.argb(78, 20, 205, 255), Color.argb(24, 0, 110, 180), Color.TRANSPARENT},
-                    null, Shader.TileMode.CLAMP));
-            c.drawCircle(d(cx), d(cy), d(ry * 1.55f), p);
-            p.setShader(null);
-            paint(Color.argb(105, 45, 215, 255), 1f);
-            p.setStyle(Paint.Style.STROKE);
-            c.drawOval(new RectF(d(cx-rx*1.16f), d(cy-ry*1.08f), d(cx+rx*1.16f), d(cy+ry*1.08f)), p);
-            p.setStyle(Paint.Style.FILL);
-            float sweep = (float)((now - start) / 1600.0);
-            paint(shade(150, 255, 58, 78), 1);
-            c.drawCircle(d(cx + (float)Math.cos(sweep) * rx * 1.19f),
-                    d(cy + (float)Math.sin(sweep) * ry * 1.08f), d(2.2f), p);
-
-            // Main helmet silhouette: broad crown, angular temples and tapered jaw.
-            android.graphics.Path head = new android.graphics.Path();
-            head.moveTo(d(cx), d(cy-ry));
-            head.cubicTo(d(cx+rx*.68f),d(cy-ry*.98f),d(cx+rx*1.02f),d(cy-ry*.47f),d(cx+rx*.91f),d(cy+ry*.12f));
-            head.cubicTo(d(cx+rx*.82f),d(cy+ry*.72f),d(cx+rx*.42f),d(cy+ry*.98f),d(cx),d(cy+ry));
-            head.cubicTo(d(cx-rx*.42f),d(cy+ry*.98f),d(cx-rx*.82f),d(cy+ry*.72f),d(cx-rx*.91f),d(cy+ry*.12f));
-            head.cubicTo(d(cx-rx*1.02f),d(cy-ry*.47f),d(cx-rx*.68f),d(cy-ry*.98f),d(cx),d(cy-ry));
-            head.close();
-            paint(Color.WHITE, 1);
-            p.setShader(new LinearGradient(d(cx-rx),d(cy-ry),d(cx+rx),d(cy+ry),
-                    new int[]{tone(92,101,112),tone(27,31,39),tone(126,130,136),tone(19,21,27)},
+            // Circular cyan targeting halo behind a smooth Iron Man-style helmet.
+            p.setShader(new RadialGradient(d(cx),d(cy),d(ry*1.55f),
+                    new int[]{Color.argb(65,0,185,255),Color.argb(20,0,90,150),Color.TRANSPARENT},
                     null,Shader.TileMode.CLAMP));
-            c.drawPath(head,p); p.setShader(null);
-            paint(shade(235,180,185,194),1.3f); p.setStyle(Paint.Style.STROKE);
-            c.drawPath(head,p); p.setStyle(Paint.Style.FILL);
+            c.drawCircle(d(cx),d(cy),d(ry*1.55f),p); p.setShader(null);
+            paint(Color.argb(115,65,210,245),1); p.setStyle(Paint.Style.STROKE);
+            c.drawOval(new RectF(d(cx-rx*1.17f),d(cy-ry*1.12f),d(cx+rx*1.17f),d(cy+ry*1.12f)),p);
+            p.setStyle(Paint.Style.FILL);
 
-            // Crown armour plates.
-            android.graphics.Path crown = new android.graphics.Path();
-            crown.moveTo(d(cx),d(cy-ry*.94f));
-            crown.lineTo(d(cx+rx*.57f),d(cy-ry*.72f));
-            crown.lineTo(d(cx+rx*.39f),d(cy-ry*.27f));
-            crown.lineTo(d(cx),d(cy-ry*.35f));
-            crown.lineTo(d(cx-rx*.39f),d(cy-ry*.27f));
-            crown.lineTo(d(cx-rx*.57f),d(cy-ry*.72f)); crown.close();
+            // Smooth continuous helmet shell: rounded crown, curved temples and chin.
+            android.graphics.Path shell=new android.graphics.Path();
+            shell.moveTo(d(cx),d(cy-ry));
+            shell.cubicTo(d(cx+rx*.52f),d(cy-ry*1.02f),d(cx+rx*.91f),d(cy-ry*.78f),d(cx+rx*.98f),d(cy-ry*.27f));
+            shell.cubicTo(d(cx+rx*1.04f),d(cy+ry*.31f),d(cx+rx*.75f),d(cy+ry*.78f),d(cx+rx*.39f),d(cy+ry*.94f));
+            shell.quadTo(d(cx),d(cy+ry*1.08f),d(cx-rx*.39f),d(cy+ry*.94f));
+            shell.cubicTo(d(cx-rx*.75f),d(cy+ry*.78f),d(cx-rx*1.04f),d(cy+ry*.31f),d(cx-rx*.98f),d(cy-ry*.27f));
+            shell.cubicTo(d(cx-rx*.91f),d(cy-ry*.78f),d(cx-rx*.52f),d(cy-ry*1.02f),d(cx),d(cy-ry));
+            shell.close();
             paint(Color.WHITE,1);
-            p.setShader(new LinearGradient(d(cx),d(cy-ry),d(cx),d(cy-ry*.25f),
-                    new int[]{tone(170,174,181),tone(55,59,67),tone(22,24,30)},null,Shader.TileMode.CLAMP));
-            c.drawPath(crown,p); p.setShader(null);
-            paint(shade(155,225,225,230),.8f); p.setStyle(Paint.Style.STROKE); c.drawPath(crown,p); p.setStyle(Paint.Style.FILL);
+            p.setShader(new LinearGradient(d(cx-rx),d(cy-ry),d(cx+rx),d(cy+ry),
+                    new int[]{Color.rgb(105,119,133),Color.rgb(22,31,43),Color.rgb(5,10,17),Color.rgb(112,124,136)},
+                    null,Shader.TileMode.CLAMP));
+            c.drawPath(shell,p); p.setShader(null);
+            paint(Color.rgb(178,207,220),1.5f); p.setStyle(Paint.Style.STROKE); c.drawPath(shell,p); p.setStyle(Paint.Style.FILL);
 
-            // Angular cheek plates and dark inset panels.
-            for (int side=-1; side<=1; side+=2) {
-                android.graphics.Path cheek = new android.graphics.Path();
-                cheek.moveTo(d(cx+side*rx*.88f),d(cy-ry*.28f));
-                cheek.lineTo(d(cx+side*rx*.62f),d(cy+ry*.02f));
-                cheek.lineTo(d(cx+side*rx*.67f),d(cy+ry*.56f));
-                cheek.lineTo(d(cx+side*rx*.34f),d(cy+ry*.79f));
-                cheek.lineTo(d(cx+side*rx*.48f),d(cy+ry*.22f));
-                cheek.close();
+            // Broad forehead cap, shaped like a classic armored helmet rather than a skull mask.
+            android.graphics.Path forehead=new android.graphics.Path();
+            forehead.moveTo(d(cx),d(cy-ry*.94f));
+            forehead.cubicTo(d(cx+rx*.35f),d(cy-ry*.90f),d(cx+rx*.56f),d(cy-ry*.75f),d(cx+rx*.57f),d(cy-ry*.48f));
+            forehead.lineTo(d(cx+rx*.43f),d(cy-ry*.20f));
+            forehead.quadTo(d(cx),d(cy-ry*.29f),d(cx-rx*.43f),d(cy-ry*.20f));
+            forehead.lineTo(d(cx-rx*.57f),d(cy-ry*.48f));
+            forehead.cubicTo(d(cx-rx*.56f),d(cy-ry*.75f),d(cx-rx*.35f),d(cy-ry*.90f),d(cx),d(cy-ry*.94f));
+            forehead.close();
+            paint(Color.WHITE,1);
+            p.setShader(new LinearGradient(d(cx),d(cy-ry),d(cx),d(cy-ry*.18f),
+                    new int[]{Color.rgb(142,153,164),Color.rgb(54,65,77),Color.rgb(18,26,36)},
+                    null,Shader.TileMode.CLAMP));
+            c.drawPath(forehead,p); p.setShader(null);
+            paint(Color.rgb(170,201,216),1); p.setStyle(Paint.Style.STROKE); c.drawPath(forehead,p); p.setStyle(Paint.Style.FILL);
+
+            // Curved cheek and temple armor plates with narrow red edge accents.
+            for(int side=-1;side<=1;side+=2){
+                android.graphics.Path plate=new android.graphics.Path();
+                plate.moveTo(d(cx+side*rx*.91f),d(cy-ry*.29f));
+                plate.cubicTo(d(cx+side*rx*.77f),d(cy-ry*.08f),d(cx+side*rx*.77f),d(cy+ry*.38f),d(cx+side*rx*.54f),d(cy+ry*.66f));
+                plate.lineTo(d(cx+side*rx*.37f),d(cy+ry*.78f));
+                plate.lineTo(d(cx+side*rx*.48f),d(cy+ry*.31f));
+                plate.lineTo(d(cx+side*rx*.59f),d(cy+ry*.02f));
+                plate.close();
                 paint(Color.WHITE,1);
-                p.setShader(new LinearGradient(d(cx+side*rx*.9f),d(cy),d(cx+side*rx*.3f),d(cy+ry*.6f),
-                        new int[]{tone(116,120,128),tone(39,43,51),tone(12,14,20)},null,Shader.TileMode.CLAMP));
-                c.drawPath(cheek,p); p.setShader(null);
-                paint(shade(180,190,193,200),.8f); p.setStyle(Paint.Style.STROKE); c.drawPath(cheek,p); p.setStyle(Paint.Style.FILL);
-                line(c,cx+side*rx*.72f,cy+ry*.13f,cx+side*rx*.55f,cy+ry*.51f,shade(160,255,60,78),1);
-                paint(shade(180,255,50,70),1); c.drawCircle(d(cx+side*rx*.78f),d(cy+ry*.03f),d(2.2f),p);
-            }
-
-            // Eye sockets and animated red optical cores.
-            for (int side=-1; side<=1; side+=2) {
-                float ex=cx+side*rx*.39f, ey=cy-ry*.06f;
-                paint(Color.argb((int)(70+glow*35), 0, 190, 255),1);
-                p.setShader(new RadialGradient(d(ex),d(ey),d(rx*.39f),
-                        new int[]{Color.argb(150, 0, 210, 255),Color.argb(55, 0, 130, 220),Color.TRANSPARENT},
+                p.setShader(new LinearGradient(d(cx+side*rx),d(cy),d(cx+side*rx*.35f),d(cy+ry*.7f),
+                        new int[]{Color.rgb(93,108,123),Color.rgb(25,36,49),Color.rgb(5,10,17)},
                         null,Shader.TileMode.CLAMP));
-                c.drawCircle(d(ex),d(ey),d(rx*.39f),p); p.setShader(null);
+                c.drawPath(plate,p); p.setShader(null);
+                paint(Color.rgb(139,185,205),1); p.setStyle(Paint.Style.STROKE); c.drawPath(plate,p); p.setStyle(Paint.Style.FILL);
+                line(c,cx+side*rx*.84f,cy+ry*.12f,cx+side*rx*.69f,cy+ry*.52f,Color.rgb(255,35,58),2);
+            }
+
+            // Deep eye recesses with the same bright cyan-blue blades as the supplied reference.
+            for(int side=-1;side<=1;side+=2){
+                float ex=cx+side*rx*.39f, ey=cy-ry*.055f;
                 android.graphics.Path socket=new android.graphics.Path();
-                socket.moveTo(d(ex-rx*.31f),d(ey-ry*.035f));
-                socket.lineTo(d(ex-rx*.12f),d(ey-ry*.14f));
-                socket.lineTo(d(ex+rx*.30f),d(ey-ry*.10f));
-                socket.lineTo(d(ex+rx*.19f),d(ey+ry*.035f));
-                socket.lineTo(d(ex-rx*.16f),d(ey+ry*.045f)); socket.close();
-                paint(Color.BLACK,1); c.drawPath(socket,p);
-                paint(Color.argb((int)(190+glow*60), 55, 230, 255),1);
-                p.setShadowLayer(d(12),0,0,Color.rgb(0,205,255));
-                c.drawLine(d(ex-rx*.19f),d(ey),d(ex+rx*.20f),d(ey-ry*.035f),p);
+                socket.moveTo(d(ex-rx*.34f),d(ey-ry*.055f));
+                socket.quadTo(d(ex-rx*.08f),d(ey-ry*.17f),d(ex+rx*.32f),d(ey-ry*.105f));
+                socket.lineTo(d(ex+rx*.20f),d(ey+ry*.075f));
+                socket.quadTo(d(ex-rx*.08f),d(ey+ry*.12f),d(ex-rx*.34f),d(ey-ry*.055f));
+                socket.close();
+                paint(Color.rgb(1,5,11),1); c.drawPath(socket,p);
+                paint(Color.argb((int)(200+glow*55),45,225,255),2.4f);
+                p.setShadowLayer(d(13),0,0,Color.rgb(0,205,255));
+                c.drawLine(d(ex-rx*.25f),d(ey),d(ex+rx*.24f),d(ey-ry*.035f),p);
                 p.clearShadowLayer();
-                paint(Color.WHITE,1); c.drawCircle(d(ex+side*rx*.035f),d(ey-ry*.015f),d(1.8f),p);
-                // Brow ridge gives the face a severe, focused expression.
-                line(c,ex-rx*.34f,ey-ry*.17f,ex+rx*.22f,ey-ry*.21f,shade(210,205,207,214),3);
+                line(c,ex-rx*.36f,ey-ry*.17f,ex+rx*.28f,ey-ry*.20f,Color.rgb(172,192,207),2.4f);
             }
 
-            // Nose bridge, respirator and segmented jaw.
-            android.graphics.Path nose=new android.graphics.Path();
-            nose.moveTo(d(cx),d(cy-ry*.02f));
-            nose.lineTo(d(cx+rx*.13f),d(cy+ry*.35f));
-            nose.lineTo(d(cx),d(cy+ry*.43f));
-            nose.lineTo(d(cx-rx*.13f),d(cy+ry*.35f)); nose.close();
+            // Smooth central nose bridge, angular lower faceplate and compact mouth vents.
+            android.graphics.Path faceplate=new android.graphics.Path();
+            faceplate.moveTo(d(cx-rx*.43f),d(cy+ry*.10f));
+            faceplate.quadTo(d(cx),d(cy+ry*.20f),d(cx+rx*.43f),d(cy+ry*.10f));
+            faceplate.lineTo(d(cx+rx*.34f),d(cy+ry*.67f));
+            faceplate.quadTo(d(cx),d(cy+ry*.91f),d(cx-rx*.34f),d(cy+ry*.67f));
+            faceplate.close();
             paint(Color.WHITE,1);
-            p.setShader(new LinearGradient(d(cx-rx*.12f),d(cy),d(cx+rx*.12f),d(cy+ry*.4f),
-                    new int[]{tone(145,149,156),tone(35,38,45),tone(10,12,17)},null,Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(d(cx-rx*.4f),d(cy+ry*.1f),d(cx+rx*.4f),d(cy+ry*.9f),
+                    new int[]{Color.rgb(119,133,146),Color.rgb(35,48,62),Color.rgb(8,14,22)},
+                    null,Shader.TileMode.CLAMP));
+            c.drawPath(faceplate,p); p.setShader(null);
+            paint(Color.rgb(158,195,213),1.1f); p.setStyle(Paint.Style.STROKE); c.drawPath(faceplate,p); p.setStyle(Paint.Style.FILL);
+
+            android.graphics.Path nose=new android.graphics.Path();
+            nose.moveTo(d(cx),d(cy+ry*.12f));
+            nose.lineTo(d(cx+rx*.105f),d(cy+ry*.47f));
+            nose.lineTo(d(cx),d(cy+ry*.56f));
+            nose.lineTo(d(cx-rx*.105f),d(cy+ry*.47f)); nose.close();
+            paint(Color.WHITE,1);
+            p.setShader(new LinearGradient(d(cx-rx*.1f),d(cy+ry*.1f),d(cx+rx*.1f),d(cy+ry*.55f),
+                    new int[]{Color.rgb(157,171,181),Color.rgb(31,43,55),Color.rgb(5,10,17)},
+                    null,Shader.TileMode.CLAMP));
             c.drawPath(nose,p); p.setShader(null);
-            line(c,cx,cy+ry*.36f,cx,cy+ry*.73f,shade(190,255,45,64),1.2f);
-            paint(shade(210,9,10,14),1);
-            c.drawRoundRect(new RectF(d(cx-rx*.34f),d(cy+ry*.48f),d(cx+rx*.34f),d(cy+ry*.72f)),d(7),d(7),p);
-            for(int i=-2;i<=2;i++) line(c,cx+i*rx*.105f,cy+ry*.52f,cx+i*rx*.105f,cy+ry*.68f,shade(190,190,195,202),1.3f);
-            line(c,cx-rx*.27f,cy+ry*.75f,cx,cy+ry*.82f,shade(180,210,215,220),1);
-            line(c,cx,cy+ry*.82f,cx+rx*.27f,cy+ry*.75f,shade(180,210,215,220),1);
 
-            // Forehead reactor and fine etched circuitry.
-            paint(shade((int)(180+glow*70),255,30,52),1);
-            p.setShadowLayer(d(9),0,0,Color.RED);
-            c.drawCircle(d(cx),d(cy-ry*.53f),d(4.2f),p); p.clearShadowLayer();
-            paint(shade(180,255,95,110),1); p.setStyle(Paint.Style.STROKE);
-            c.drawCircle(d(cx),d(cy-ry*.53f),d(8),p); p.setStyle(Paint.Style.FILL);
-            line(c,cx-rx*.23f,cy-ry*.62f,cx-rx*.12f,cy-ry*.43f,shade(140,255,60,78),.7f);
-            line(c,cx+rx*.23f,cy-ry*.62f,cx+rx*.12f,cy-ry*.43f,shade(140,255,60,78),.7f);
+            paint(Color.rgb(3,8,15),1);
+            c.drawRoundRect(new RectF(d(cx-rx*.28f),d(cy+ry*.59f),d(cx+rx*.28f),d(cy+ry*.76f)),d(7),d(7),p);
+            paint(Color.rgb(158,181,195),1);
+            for(int i=-2;i<=2;i++) line(c,cx+i*rx*.085f,cy+ry*.625f,cx+i*rx*.085f,cy+ry*.72f,Color.rgb(154,180,196),1.1f);
+            line(c,cx-rx*.25f,cy+ry*.79f,cx,cy+ry*.87f,Color.rgb(169,197,211),1.2f);
+            line(c,cx,cy+ry*.87f,cx+rx*.25f,cy+ry*.79f,Color.rgb(169,197,211),1.2f);
 
-            // Scanning beam and HUD ticks.
-            float scanY=cy-ry*.78f+(float)((now-start)%2600)/2600f*ry*1.55f;
-            line(c,cx-rx*.78f,scanY,cx+rx*.78f,scanY,shade(80,255,70,88),.7f);
-            for(int i=0;i<9;i++){
-                float tx=cx-rx*.82f+i*rx*.205f;
-                line(c,tx,cy-ry*1.16f,tx,cy-ry*1.10f,shade(130,255,60,80),.8f);
-            }
+            // Small helmet side details and animated cyan HUD scan.
+            paint(Color.argb((int)(120+glow*70),0,205,255),1);
+            p.setStyle(Paint.Style.STROKE);
+            c.drawArc(new RectF(d(cx-rx*1.08f),d(cy-ry*.58f),d(cx-rx*.84f),d(cy+ry*.43f)),270,180,false,p);
+            c.drawArc(new RectF(d(cx+rx*.84f),d(cy-ry*.58f),d(cx+rx*1.08f),d(cy+ry*.43f)),90,180,false,p);
+            p.setStyle(Paint.Style.FILL);
+            float scanY=cy-ry*.76f+(float)((now-start)%3000)/3000f*ry*1.48f;
+            line(c,cx-rx*.78f,scanY,cx+rx*.78f,scanY,Color.argb(65,80,220,255),.7f);
             c.restore();
         }
+
         private void drawAi(Canvas c, float w, float h) {
             text(c, "NEXUS AI", 18, 91, 17, Color.WHITE, true);
             text(c, "CORE AI  ·  CREATOR: JAFAR MUHAMMAD LAWAL  ·  26 DEC 2026", 18, 110, 6.4f, tone(255,115,130), true);
