@@ -214,52 +214,170 @@ public class MainActivity extends Activity {
         }
 
         private void drawCommand(Canvas c, float w, float h, float pulse, long now) {
-            text(c, "GLOBAL SECURITY OVERVIEW", 18, 83, 9, tone(135, 174, 204), true);
-            text(c, "Live device connectivity at a glance.", 18, 98, 8, tone(95, 126, 154), false);
-            float cx = w / 2f, cy = Math.min(220, h * .285f), radius = Math.min(91, w * .255f);
-            paint(shade((int)(18 + pulse * 16), 22, 183, 255), 1);
-            p.setShader(new RadialGradient(d(cx), d(cy), d(radius * 1.6f),
-                    new int[]{shade(80, 0, 180, 255), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(d(cx), d(cy), d(radius * 1.6f), p); p.setShader(null);
-            paint(shade(190, 14, 74, 111), 1);
-            p.setShader(new RadialGradient(d(cx - radius * .25f), d(cy - radius * .3f), d(radius * 1.3f),
-                    new int[]{tone(20, 100, 145), tone(7, 30, 57), tone(3, 13, 28)},
-                    new float[]{0, .55f, 1}, Shader.TileMode.CLAMP));
-            c.drawCircle(d(cx), d(cy), d(radius), p); p.setShader(null);
-            paint(shade(210, 35, 205, 255), 1.1f); p.setStyle(Paint.Style.STROKE);
-            c.drawCircle(d(cx), d(cy), d(radius), p);
-            c.drawOval(new RectF(d(cx-radius), d(cy-radius*.34f), d(cx+radius), d(cy+radius*.34f)), p);
-            c.drawOval(new RectF(d(cx-radius*.42f), d(cy-radius), d(cx+radius*.42f), d(cy+radius)), p);
-            c.drawOval(new RectF(d(cx-radius), d(cy-radius*.68f), d(cx+radius), d(cy+radius*.68f)), p);
-            p.setStyle(Paint.Style.FILL);
-            float a = (now - start) / 950f;
-            float ox = cx + (float)Math.cos(a) * radius * 1.22f;
-            float oy = cy + (float)Math.sin(a) * radius * .48f;
-            paint(shade(110, 30, 210, 255), 1); p.setStyle(Paint.Style.STROKE);
-            c.drawOval(new RectF(d(cx-radius*1.22f), d(cy-radius*.48f), d(cx+radius*1.22f), d(cy+radius*.48f)), p);
-            p.setStyle(Paint.Style.FILL);
-            paint(tone(111, 238, 255), 1); c.drawCircle(d(ox), d(oy), d(3.2f), p);
-            text(c, "NEXUS CORE", cx - 27, cy + 4, 8, Color.WHITE, true);
-            text(c, "DEVICE TELEMETRY", cx - 34, cy + 17, 6, tone(92, 207, 239), true);
+            text(c, "AUTONOMOUS DEFENCE INTELLIGENCE", 18, 83, 8, tone(170, 180, 194), true);
+            text(c, "ULTRON CORE  /  ACTIVE", 18, 99, 7, tone(255, 65, 83), true);
 
-            float cardTop = Math.min(cy + radius + 22, h - 174);
-            float gap = 9, cardW = (w - 36 - gap * 2) / 3;
-            String[] labels = {"NETWORK", "THREATS", "PROTECTION"};
-            String[] values = {networkType, "LOCAL CHECK", "DEVICE"};
-            int[] colors = {internetValidated ? tone(46,211,245) : tone(255,183,77),
-                    tone(255,183,77), tone(64,225,167)};
-            for (int i=0;i<3;i++) {
+            float cx = w / 2f;
+            float faceScale = Math.min(1f, w / 360f);
+            float cy = Math.min(258f, h * .34f);
+            float rx = 112f * faceScale;
+            float ry = 132f * faceScale;
+            drawUltronFace(c, cx, cy, rx, ry, pulse, now);
+
+            text(c, "N E X U S   //   NEURAL COMMAND", 18, cy + ry + 18, 7,
+                    tone(190, 195, 205), true);
+            line(c, 18, cy + ry + 27, w - 18, cy + ry + 27, shade(90, 255, 38, 65), .8f);
+
+            float cardTop = cy + ry + 40;
+            float gap = 7, cardW = (w - 36 - gap * 2) / 3;
+            String[] labels = {"NETWORK", "THREAT FEED", "DEFENCE"};
+            String[] values = {networkType, "STANDBY", "ACTIVE"};
+            int[] colors = {internetValidated ? tone(70, 235, 175) : tone(255, 185, 75),
+                    tone(255, 90, 105), tone(70, 235, 175)};
+            for (int i = 0; i < 3; i++) {
                 float x = 18 + i * (cardW + gap);
-                panel(c, x, cardTop, x + cardW, cardTop + 57, shade(205, 10, 27, 47));
-                text(c, labels[i], x + 8, cardTop + 17, 7, tone(128, 163, 190), true);
-                text(c, values[i], x + 8, cardTop + 38, cardW < 100 ? 7 : 8, colors[i], true);
+                panel(c, x, cardTop, x + cardW, cardTop + 51, shade(220, 18, 8, 15));
+                text(c, labels[i], x + 7, cardTop + 16, 6.5f, tone(160, 145, 153), true);
+                text(c, values[i], x + 7, cardTop + 36, cardW < 100 ? 7 : 8, colors[i], true);
             }
-            float infoY = cardTop + 70;
-            panel(c, 18, infoY, w - 18, infoY + 43, shade(170, 9, 24, 42));
-            text(c, "NETWORK STATUS", 30, infoY + 16, 7, tone(113, 153, 184), true);
-            text(c, internetValidated ? "Internet connection validated" : networkSummary, 30, infoY + 31, 8, Color.WHITE, false);
+
+            float infoY = cardTop + 62;
+            if (infoY + 42 < h - 78) {
+                panel(c, 18, infoY, w - 18, infoY + 42, shade(215, 18, 8, 15));
+                text(c, "SYSTEM TELEMETRY", 30, infoY + 16, 7, tone(255, 75, 95), true);
+                text(c, internetValidated ? "SECURE LINK ESTABLISHED" : networkSummary.toUpperCase(Locale.ROOT),
+                        30, infoY + 31, 7, Color.WHITE, true);
+            }
         }
 
+        private void drawUltronFace(Canvas c, float cx, float cy, float rx, float ry,
+                                    float pulse, long now) {
+            c.save();
+            float glow = .72f + pulse * .28f;
+
+            // Holographic aura and rotating targeting rings.
+            paint(Color.TRANSPARENT, 1);
+            p.setShader(new RadialGradient(d(cx), d(cy), d(ry * 1.55f),
+                    new int[]{shade(48, 255, 20, 42), shade(18, 190, 8, 25), Color.TRANSPARENT},
+                    null, Shader.TileMode.CLAMP));
+            c.drawCircle(d(cx), d(cy), d(ry * 1.55f), p);
+            p.setShader(null);
+            paint(shade(95, 255, 35, 62), 1f);
+            p.setStyle(Paint.Style.STROKE);
+            c.drawOval(new RectF(d(cx-rx*1.16f), d(cy-ry*1.08f), d(cx+rx*1.16f), d(cy+ry*1.08f)), p);
+            p.setStyle(Paint.Style.FILL);
+            float sweep = (float)((now - start) / 1600.0);
+            paint(shade(150, 255, 58, 78), 1);
+            c.drawCircle(d(cx + (float)Math.cos(sweep) * rx * 1.19f),
+                    d(cy + (float)Math.sin(sweep) * ry * 1.08f), d(2.2f), p);
+
+            // Main helmet silhouette: broad crown, angular temples and tapered jaw.
+            android.graphics.Path head = new android.graphics.Path();
+            head.moveTo(d(cx), d(cy-ry));
+            head.cubicTo(d(cx+rx*.68f),d(cy-ry*.98f),d(cx+rx*1.02f),d(cy-ry*.47f),d(cx+rx*.91f),d(cy+ry*.12f));
+            head.cubicTo(d(cx+rx*.82f),d(cy+ry*.72f),d(cx+rx*.42f),d(cy+ry*.98f),d(cx),d(cy+ry));
+            head.cubicTo(d(cx-rx*.42f),d(cy+ry*.98f),d(cx-rx*.82f),d(cy+ry*.72f),d(cx-rx*.91f),d(cy+ry*.12f));
+            head.cubicTo(d(cx-rx*1.02f),d(cy-ry*.47f),d(cx-rx*.68f),d(cy-ry*.98f),d(cx),d(cy-ry));
+            head.close();
+            paint(Color.WHITE, 1);
+            p.setShader(new LinearGradient(d(cx-rx),d(cy-ry),d(cx+rx),d(cy+ry),
+                    new int[]{tone(92,101,112),tone(27,31,39),tone(126,130,136),tone(19,21,27)},
+                    null,Shader.TileMode.CLAMP));
+            c.drawPath(head,p); p.setShader(null);
+            paint(shade(235,180,185,194),1.3f); p.setStyle(Paint.Style.STROKE);
+            c.drawPath(head,p); p.setStyle(Paint.Style.FILL);
+
+            // Crown armour plates.
+            android.graphics.Path crown = new android.graphics.Path();
+            crown.moveTo(d(cx),d(cy-ry*.94f));
+            crown.lineTo(d(cx+rx*.57f),d(cy-ry*.72f));
+            crown.lineTo(d(cx+rx*.39f),d(cy-ry*.27f));
+            crown.lineTo(d(cx),d(cy-ry*.35f));
+            crown.lineTo(d(cx-rx*.39f),d(cy-ry*.27f));
+            crown.lineTo(d(cx-rx*.57f),d(cy-ry*.72f)); crown.close();
+            paint(Color.WHITE,1);
+            p.setShader(new LinearGradient(d(cx),d(cy-ry),d(cx),d(cy-ry*.25f),
+                    new int[]{tone(170,174,181),tone(55,59,67),tone(22,24,30)},null,Shader.TileMode.CLAMP));
+            c.drawPath(crown,p); p.setShader(null);
+            paint(shade(155,225,225,230),.8f); p.setStyle(Paint.Style.STROKE); c.drawPath(crown,p); p.setStyle(Paint.Style.FILL);
+
+            // Angular cheek plates and dark inset panels.
+            for (int side=-1; side<=1; side+=2) {
+                android.graphics.Path cheek = new android.graphics.Path();
+                cheek.moveTo(d(cx+side*rx*.88f),d(cy-ry*.28f));
+                cheek.lineTo(d(cx+side*rx*.62f),d(cy+ry*.02f));
+                cheek.lineTo(d(cx+side*rx*.67f),d(cy+ry*.56f));
+                cheek.lineTo(d(cx+side*rx*.34f),d(cy+ry*.79f));
+                cheek.lineTo(d(cx+side*rx*.48f),d(cy+ry*.22f));
+                cheek.close();
+                paint(Color.WHITE,1);
+                p.setShader(new LinearGradient(d(cx+side*rx*.9f),d(cy),d(cx+side*rx*.3f),d(cy+ry*.6f),
+                        new int[]{tone(116,120,128),tone(39,43,51),tone(12,14,20)},null,Shader.TileMode.CLAMP));
+                c.drawPath(cheek,p); p.setShader(null);
+                paint(shade(180,190,193,200),.8f); p.setStyle(Paint.Style.STROKE); c.drawPath(cheek,p); p.setStyle(Paint.Style.FILL);
+                line(c,cx+side*rx*.72f,cy+ry*.13f,cx+side*rx*.55f,cy+ry*.51f,shade(160,255,60,78),1);
+                paint(shade(180,255,50,70),1); c.drawCircle(d(cx+side*rx*.78f),d(cy+ry*.03f),d(2.2f),p);
+            }
+
+            // Eye sockets and animated red optical cores.
+            for (int side=-1; side<=1; side+=2) {
+                float ex=cx+side*rx*.39f, ey=cy-ry*.06f;
+                paint(shade((int)(70+glow*35),255,0,28),1);
+                p.setShader(new RadialGradient(d(ex),d(ey),d(rx*.39f),
+                        new int[]{shade(120,255,0,25),shade(42,255,0,20),Color.TRANSPARENT},
+                        null,Shader.TileMode.CLAMP));
+                c.drawCircle(d(ex),d(ey),d(rx*.39f),p); p.setShader(null);
+                android.graphics.Path socket=new android.graphics.Path();
+                socket.moveTo(d(ex-rx*.31f),d(ey-ry*.035f));
+                socket.lineTo(d(ex-rx*.12f),d(ey-ry*.14f));
+                socket.lineTo(d(ex+rx*.30f),d(ey-ry*.10f));
+                socket.lineTo(d(ex+rx*.19f),d(ey+ry*.035f));
+                socket.lineTo(d(ex-rx*.16f),d(ey+ry*.045f)); socket.close();
+                paint(Color.BLACK,1); c.drawPath(socket,p);
+                paint(shade((int)(190+glow*60),255,35,53),1);
+                p.setShadowLayer(d(10),0,0,Color.RED);
+                c.drawLine(d(ex-rx*.19f),d(ey),d(ex+rx*.20f),d(ey-ry*.035f),p);
+                p.clearShadowLayer();
+                paint(Color.WHITE,1); c.drawCircle(d(ex+side*rx*.035f),d(ey-ry*.015f),d(1.6f),p);
+                // Brow ridge gives the face a severe, focused expression.
+                line(c,ex-rx*.34f,ey-ry*.17f,ex+rx*.22f,ey-ry*.21f,shade(210,205,207,214),3);
+            }
+
+            // Nose bridge, respirator and segmented jaw.
+            android.graphics.Path nose=new android.graphics.Path();
+            nose.moveTo(d(cx),d(cy-ry*.02f));
+            nose.lineTo(d(cx+rx*.13f),d(cy+ry*.35f));
+            nose.lineTo(d(cx),d(cy+ry*.43f));
+            nose.lineTo(d(cx-rx*.13f),d(cy+ry*.35f)); nose.close();
+            paint(Color.WHITE,1);
+            p.setShader(new LinearGradient(d(cx-rx*.12f),d(cy),d(cx+rx*.12f),d(cy+ry*.4f),
+                    new int[]{tone(145,149,156),tone(35,38,45),tone(10,12,17)},null,Shader.TileMode.CLAMP));
+            c.drawPath(nose,p); p.setShader(null);
+            line(c,cx,cy+ry*.36f,cx,cy+ry*.73f,shade(190,255,45,64),1.2f);
+            paint(shade(210,9,10,14),1);
+            c.drawRoundRect(new RectF(d(cx-rx*.34f),d(cy+ry*.48f),d(cx+rx*.34f),d(cy+ry*.72f)),d(7),d(7),p);
+            for(int i=-2;i<=2;i++) line(c,cx+i*rx*.105f,cy+ry*.52f,cx+i*rx*.105f,cy+ry*.68f,shade(190,190,195,202),1.3f);
+            line(c,cx-rx*.27f,cy+ry*.75f,cx,cy+ry*.82f,shade(180,210,215,220),1);
+            line(c,cx,cy+ry*.82f,cx+rx*.27f,cy+ry*.75f,shade(180,210,215,220),1);
+
+            // Forehead reactor and fine etched circuitry.
+            paint(shade((int)(180+glow*70),255,30,52),1);
+            p.setShadowLayer(d(9),0,0,Color.RED);
+            c.drawCircle(d(cx),d(cy-ry*.53f),d(4.2f),p); p.clearShadowLayer();
+            paint(shade(180,255,95,110),1); p.setStyle(Paint.Style.STROKE);
+            c.drawCircle(d(cx),d(cy-ry*.53f),d(8),p); p.setStyle(Paint.Style.FILL);
+            line(c,cx-rx*.23f,cy-ry*.62f,cx-rx*.12f,cy-ry*.43f,shade(140,255,60,78),.7f);
+            line(c,cx+rx*.23f,cy-ry*.62f,cx+rx*.12f,cy-ry*.43f,shade(140,255,60,78),.7f);
+
+            // Scanning beam and HUD ticks.
+            float scanY=cy-ry*.78f+(float)((now-start)%2600)/2600f*ry*1.55f;
+            line(c,cx-rx*.78f,scanY,cx+rx*.78f,scanY,shade(80,255,70,88),.7f);
+            for(int i=0;i<9;i++){
+                float tx=cx-rx*.82f+i*rx*.205f;
+                line(c,tx,cy-ry*1.16f,tx,cy-ry*1.10f,shade(130,255,60,80),.8f);
+            }
+            c.restore();
+        }
         private void drawAi(Canvas c, float w, float h) {
             text(c, "NEXUS AI", 18, 91, 17, Color.WHITE, true);
             text(c, "Your cybersecurity assistant", 18, 110, 9, tone(120,161,190), false);
