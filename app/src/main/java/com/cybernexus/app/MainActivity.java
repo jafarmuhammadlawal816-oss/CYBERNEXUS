@@ -1096,6 +1096,7 @@ public class MainActivity extends Activity {
         }
 
         private void sendAiMessage(String message) {
+            message = message == null ? "" : message.trim();
             if(message.isEmpty()) return;
             if(message.length()>2000) {
                 new AlertDialog.Builder(MainActivity.this).setMessage("Please keep messages under 2,000 characters.")
@@ -1116,7 +1117,18 @@ public class MainActivity extends Activity {
                     connection.setReadTimeout(45000); connection.setDoOutput(true);
                     connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
                     JSONArray messages=new JSONArray();
-                    synchronized(aiMessages) { for(JSONObject item:aiMessages) messages.put(item); }
+                    synchronized(aiMessages) {
+                        int first = Math.max(0, aiMessages.size() - 12);
+                        for (int i = first; i < aiMessages.size(); i++) {
+                            JSONObject item = aiMessages.get(i);
+                            String role = item.optString("role", "");
+                            String content = item.optString("content", "").trim();
+                            if (!(role.equals("user") || role.equals("assistant")) || content.isEmpty()) continue;
+                            if (content.length() > 2000) content = content.substring(0, 2000);
+                            messages.put(new JSONObject().put("role", role).put("content", content));
+                        }
+                    }
+                    if (messages.length() == 0) throw new Exception("No valid conversation messages to send.");
                     JSONObject payload=new JSONObject().put("messages",messages);
                     try(OutputStream out=connection.getOutputStream()) { out.write(payload.toString().getBytes("UTF-8")); }
                     int code=connection.getResponseCode();
@@ -1128,7 +1140,11 @@ public class MainActivity extends Activity {
                     JSONObject result=new JSONObject(body.toString());
                     if(code<200 || code>=300) throw new Exception(result.optString("error","AI service returned HTTP "+code));
                     String reply=result.optString("reply","No response was returned.");
-                    synchronized(aiMessages) { aiMessages.add(new JSONObject().put("role","assistant").put("content",reply)); }
+                    String contextReply = reply == null ? "" : reply.trim();
+                    if (contextReply.length() > 2000) contextReply = contextReply.substring(0, 2000);
+                    if (!contextReply.isEmpty()) {
+                        synchronized(aiMessages) { aiMessages.add(new JSONObject().put("role","assistant").put("content",contextReply)); }
+                    }
                     runOnUiThread(() -> {
                         aiBusy=false; aiStatus="CONNECTED"; aiReply=reply; invalidate();
                         if(chatTranscriptView!=null){chatTranscriptView.append("\n\nNEXUS  ›  "+reply);if(chatScrollView!=null)chatScrollView.post(()->chatScrollView.fullScroll(View.FOCUS_DOWN));}
