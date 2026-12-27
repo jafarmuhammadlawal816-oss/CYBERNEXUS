@@ -64,6 +64,7 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
     private NexusView nexusView;
+    private Nexus3DView hero3D;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,7 +75,7 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.addView(nexusView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        Nexus3DView hero3D = new Nexus3DView(this);
+        hero3D = new Nexus3DView(this);
         root.addView(hero3D, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         hero3D.setOnTouchListener((view, event) -> nexusView.dispatchTouchEvent(event));
