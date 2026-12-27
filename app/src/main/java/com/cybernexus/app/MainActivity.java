@@ -80,6 +80,8 @@ public class MainActivity extends Activity {
         private boolean voiceSessionActive = false;
         private boolean voiceStandby = false;
         private boolean listeningNow = false;
+        private boolean speechOutputActive = false;
+        private MediaPlayer nexusVoicePlayer;
         private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY"};
@@ -944,6 +946,7 @@ public class MainActivity extends Activity {
 
         private void speakReply(String reply) {
             if (reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.isEmpty()) return;
+            runOnUiThread(() -> pauseListeningForSpeech());
             aiExecutor.execute(() -> {
                 HttpURLConnection connection = null;
                 File audioFile = null;
@@ -982,17 +985,16 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         try {
                             MediaPlayer player = new MediaPlayer();
+                            nexusVoicePlayer = player;
+                            speechOutputActive = true;
                             player.setDataSource(readyFile.getAbsolutePath());
-                            player.setOnPreparedListener(MediaPlayer::start);
-                            player.setOnCompletionListener(mp -> {
-                                mp.release();
-                                readyFile.delete();
+                            player.setOnPreparedListener(mp -> {
+                                if (!voiceSessionActive) { finishVoicePlayback(mp, readyFile); return; }
+                                mp.start();
+                                updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
                             });
-                            player.setOnErrorListener((mp, what, extra) -> {
-                                mp.release();
-                                readyFile.delete();
-                                return true;
-                            });
+                            player.setOnCompletionListener(mp -> finishVoicePlayback(mp, readyFile));
+                            player.setOnErrorListener((mp, what, extra) -> { finishVoicePlayback(mp, readyFile); return true; });
                             player.prepareAsync();
                             aiStatus = "CONNECTED · VOICE READY";
                             invalidate();
@@ -1015,6 +1017,25 @@ public class MainActivity extends Activity {
             });
         }
 
+
+        private void pauseListeningForSpeech() {
+            if (!voiceSessionActive || speechOutputActive) return;
+            speechOutputActive = true;
+            listeningNow = false;
+            if (speechRecognizer != null) { try { speechRecognizer.cancel(); } catch (Exception ignored) {} }
+            updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+        }
+
+        private void finishVoicePlayback(MediaPlayer player, File audioFile) {
+            try { player.release(); } catch (Exception ignored) {}
+            if (nexusVoicePlayer == player) nexusVoicePlayer = null;
+            if (audioFile != null && audioFile.exists()) audioFile.delete();
+            speechOutputActive = false;
+            if (voiceSessionActive) {
+                updateVoiceStatus(voiceStandby ? "STANDBY · SAY “UNMUTE NEXUS”" : "LISTENING · READY FOR COMMANDS");
+                voiceHandler.postDelayed(() -> { if (voiceSessionActive && !speechOutputActive && !listeningNow) beginVoiceRecognition(); }, 650);
+            }
+        }
 
         private void showVoiceControl() {
             if(!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)){showNexusMessage("VOICE SERVICE OFFLINE","This Android device does not currently provide a speech-recognition service.","CLOSE");return;}
@@ -1051,7 +1072,7 @@ public class MainActivity extends Activity {
         }
 
         private void beginVoiceRecognition() {
-            if (!voiceSessionActive) return;
+            if (!voiceSessionActive || speechOutputActive || listeningNow) return;
             try {
                 if (speechRecognizer == null) {
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
@@ -1108,14 +1129,16 @@ public class MainActivity extends Activity {
         }
 
         private boolean isStandbyPhrase(String phrase) {
-            return phrase.contains("stand by nexus") || phrase.contains("nexus stand by")
+            return phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")
+                    || phrase.contains("stand by nexus") || phrase.contains("nexus stand by")
                     || phrase.contains("nexus go on standby") || phrase.contains("enter standby mode")
                     || phrase.contains("take a break nexus") || phrase.contains("nexus go quiet")
                     || phrase.contains("power down your voice nexus");
         }
 
         private boolean isWakePhrase(String phrase) {
-            return phrase.contains("wake up nexus") || phrase.contains("nexus come back online")
+            return phrase.equals("unmute") || phrase.equals("unmute nexus") || phrase.equals("nexus unmute")
+                    || phrase.contains("wake up nexus") || phrase.contains("nexus come back online")
                     || phrase.contains("resume operations") || phrase.contains("are you there nexus")
                     || phrase.contains("nexus report for duty") || phrase.contains("return to active mode")
                     || phrase.equals("online nexus");
@@ -1135,7 +1158,7 @@ public class MainActivity extends Activity {
             }
             if (isStandbyPhrase(phrase)) {
                 voiceStandby = true;
-                updateVoiceStatus("STANDBY · SAY “WAKE UP NEXUS”");
+                updateVoiceStatus("STANDBY · SAY “UNMUTE NEXUS”");
                 speakReply("Understood, Sir. Entering standby mode. I'll be waiting for your return.");
                 invalidate();
                 return;
