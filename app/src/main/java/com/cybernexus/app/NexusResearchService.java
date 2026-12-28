@@ -116,6 +116,9 @@ public final class NexusResearchService extends AccessibilityService {
                         Uri.parse("https://www.google.com/search?q=" + query));
                 browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(browser);
+                // Do not depend on Chrome delivering an accessibility event.
+                // Some Android/browser combinations omit the first content event.
+                handler.postDelayed(captureRunnable, 2200);
             } catch (Exception ex) {
                 finishMission("Unable to open a browser: " + ex.getMessage());
             }
@@ -222,7 +225,8 @@ public final class NexusResearchService extends AccessibilityService {
                     finishMission("Finished collecting the accessible source page.");
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            retryCapture("Browser page capture failed: " + ex.getClass().getSimpleName());
         } finally {
             root.recycle();
         }
