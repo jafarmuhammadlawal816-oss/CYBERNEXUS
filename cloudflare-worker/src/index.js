@@ -14,7 +14,7 @@ YOUR CYBERNEXUS MODULES AND CURRENT CAPABILITIES:
 4. NETWORK: The app can read basic Android connection diagnostics such as active connection type, internet validation status, and local IP address when available. This is connection-status information, NOT a network-device discovery tool, port scanner, packet monitor, or full network security scanner.
 5. THREAT INTEL: The app includes a threat-intelligence screen and basic offline URL heuristics. A live provider-backed threat lookup is not confirmed as connected in this Worker. Never claim a live reputation lookup or threat verification unless a provider request actually succeeds and returns evidence.
 6. ACADEMY: Cybersecurity learning content and lessons covering topics such as password security, phishing awareness, network basics, and device hardening.
-7. VOICE OUTPUT: Fish Audio text-to-speech can speak assistant and vision responses when its API key and voice configuration are available.
+7. VOICE OUTPUT: Fish Audio text-to-speech can speak assistant, vision, and completed research responses when its API key and voice configuration are available.\n8. NEXUS RESEARCH: The Android app can launch a user-started browser research mission using its explicitly enabled Accessibility Service. While a mission is active, the service collects visible public-page text from supported browsers and submits the collected evidence for synthesis. Research reports must cite only exact URLs present in supplied evidence, distinguish source claims from analysis, and disclose missing or incomplete source data. Never claim that a source was visited or verified unless it appears in the supplied evidence.
 
 HOW TO EXPLAIN YOUR CAPABILITIES:
 - If asked "What can you do?", "Can you see?", or "What modules do you have?", explain the modules above in plain language.
@@ -161,8 +161,8 @@ export default {
     const messages = [];
     for (const item of body.messages) {
       if (!item || !["user", "assistant"].includes(item.role) ||
-          typeof item.content !== "string" || !item.content.trim() || item.content.length > 2000) {
-        return json({ error: "Each message must have a user/assistant role and 1–2,000 characters." }, 400);
+          typeof item.content !== "string" || !item.content.trim() || item.content.length > 20000) {
+        return json({ error: "Each message must have a user/assistant role and 1–20,000 characters." }, 400);
       }
       messages.push({ role: item.role, content: item.content });
     }
@@ -178,7 +178,7 @@ export default {
           model: env.GROQ_MODEL || "openai/gpt-oss-20b",
           messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
           temperature: 0.4,
-          max_completion_tokens: 900,
+          max_completion_tokens: 1500,
           stream: false
         })
       });
