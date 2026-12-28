@@ -1406,6 +1406,7 @@ public class MainActivity extends Activity {
                         if (voiceSessionActive && !voiceStandby) {
                             voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
                         }
+                        advanceResearchQueue();
                     });
                 } finally {
                     if (connection != null) connection.disconnect();
@@ -1436,12 +1437,38 @@ public class MainActivity extends Activity {
             if (nexusVoicePlayer == player) nexusVoicePlayer = null;
             if (audioFile != null && audioFile.exists()) audioFile.delete();
             speechOutputActive = false;
+            advanceResearchQueue();
             if (voiceSessionActive) {
                 updateVoiceStatus(voiceStandby ? "STANDBY · SAY “UNMUTE NEXUS”" : "LISTENING · READY FOR COMMANDS");
                 // Give the audio output a short tail-off, then create a new recognizer.
                 voiceHandler.postDelayed(() -> {
                     if (voiceSessionActive && !speechOutputActive && !listeningNow) beginVoiceRecognition();
                 }, 900);
+            }
+        }
+
+        private void advanceResearchQueue() {
+            android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
+            String raw = prefs.getString("research_queue", "[]");
+            try {
+                JSONArray queue = new JSONArray(raw);
+                int nextIndex = prefs.getInt("research_queue_index", 0) + 1;
+                if (nextIndex >= queue.length()) {
+                    prefs.edit().remove("research_queue").remove("research_queue_index").apply();
+                    return;
+                }
+                String next = queue.optString(nextIndex, "").trim();
+                prefs.edit().putInt("research_queue_index", nextIndex).apply();
+                if (!next.isEmpty()) {
+                    voiceHandler.postDelayed(() -> {
+                        showNexusMessage("NEXT RESEARCH MISSION",
+                                "The previous report is complete. NEXUS is starting the next mission: " + next,
+                                "CONTINUE");
+                        launchResearchMission(next);
+                    }, 900);
+                }
+            } catch (Exception ex) {
+                prefs.edit().remove("research_queue").remove("research_queue_index").apply();
             }
         }
 
@@ -1562,6 +1589,25 @@ public class MainActivity extends Activity {
                 showNexusMessage("RESEARCH LINK OFFLINE", "Connect your Cloudflare Worker URL in NEXUS AI settings before starting live research.", "CONFIGURE");
                 return;
             }
+            ArrayList<String> missions = new ArrayList<>();
+            for (String part : clean.split("(?i)\\s+then\\s+|[;\\n]+")) {
+                String item = part.trim();
+                if (item.toLowerCase(Locale.ROOT).startsWith("and ")) item = item.substring(4).trim();
+                if (item.toLowerCase(Locale.ROOT).startsWith("next research ")) item = item.substring(5).trim();
+                if (!item.isEmpty() && missions.size() < 5) missions.add(item);
+            }
+            if (missions.isEmpty()) missions.add(clean);
+            org.json.JSONArray queue = new org.json.JSONArray();
+            for (String item : missions) queue.put(item);
+            getSharedPreferences("nexus", MODE_PRIVATE).edit()
+                    .putString("research_queue", queue.toString())
+                    .putInt("research_queue_index", 0)
+                    .remove("research_next_mission").apply();
+            launchResearchMission(missions.get(0));
+        }
+
+        private void launchResearchMission(String clean) {
+            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) return;
             getSharedPreferences("nexus", MODE_PRIVATE).edit()
                     .putString("research_mission", clean)
                     .putString("research_worker", aiEndpoint)
