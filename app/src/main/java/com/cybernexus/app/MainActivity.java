@@ -1081,7 +1081,7 @@ public class MainActivity extends Activity {
             EditText input=new EditText(MainActivity.this);
             input.setMinLines(2);input.setMaxLines(4);input.setTextColor(Color.WHITE);
             input.setHintTextColor(Color.rgb(145,105,120));input.setHint("Transmit a message to NEXUS…");
-            input.setTextSize(14);input.setPadding((int)d(13),(int)d(10),(int)d(13),(int)d(10));
+            input.setTextSize(14);input.setHint("Chat or say: NEXUS research cybersecurity in 2026…");input.setPadding((int)d(13),(int)d(10),(int)d(13),(int)d(10));
             input.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
             shell.addView(input,new LinearLayout.LayoutParams(-1,-2));
             Button send=new Button(MainActivity.this);send.setText("TRANSMIT  ↗");
@@ -1207,6 +1207,12 @@ public class MainActivity extends Activity {
         }
 
         private void sendAiMessage(String message) {
+            String researchIntent = message == null ? "" : message.trim().toLowerCase(Locale.ROOT);
+            if (researchIntent.startsWith("nexus research ") || researchIntent.startsWith("research ")
+                    || researchIntent.startsWith("do research on ") || researchIntent.startsWith("search the web for ")) {
+                startResearchMission(message);
+                return;
+            }
             message = message == null ? "" : message.trim();
             if(message.isEmpty()) return;
             if(message.length()>2000) {
@@ -1546,6 +1552,52 @@ public class MainActivity extends Activity {
                     || phrase.equals("online nexus");
         }
 
+        private void startResearchMission(String mission) {
+            String clean = mission == null ? "" : mission.trim();
+            if (clean.isEmpty()) {
+                showNexusMessage("RESEARCH MISSION", "Tell NEXUS what cybersecurity topic to research.", "CLOSE");
+                return;
+            }
+            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+                showNexusMessage("RESEARCH LINK OFFLINE", "Connect your Cloudflare Worker URL in NEXUS AI settings before starting live research.", "CONFIGURE");
+                return;
+            }
+            getSharedPreferences("nexus", MODE_PRIVATE).edit()
+                    .putString("research_mission", clean)
+                    .putString("research_worker", aiEndpoint)
+                    .putBoolean("research_active", true)
+                    .putBoolean("research_report_pending", false)
+                    .remove("research_pages").apply();
+            if (!NexusResearchService.isEnabled(MainActivity.this)) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("ENABLE NEXUS BROWSER CONTROL")
+                        .setMessage("To perform live browser research, Android must explicitly enable the NEXUS Research Accessibility Service. It is restricted to supported browser apps while a research mission is active. It does not read passwords or private messages. You can stop the mission from its notification.")
+                        .setNegativeButton("CANCEL", (dialog, which) -> getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("research_active", false).apply())
+                        .setPositiveButton("OPEN SETTINGS", (dialog, which) -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                        .show();
+                return;
+            }
+            Intent start = new Intent(MainActivity.this, NexusResearchService.class);
+            start.setAction(NexusResearchService.ACTION_START);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(start); else startService(start);
+            showNexusMessage("NEXUS RESEARCH ACTIVE", "Mission: " + clean
+                    + "\n\nNEXUS is opening the browser and collecting visible public research pages. A stop control will remain in the notification shade.", "UNDERSTOOD");
+        }
+
+        private void showResearchMissionDialog() {
+            EditText input = new EditText(MainActivity.this);
+            input.setHint("e.g. Research zero-trust security trends in 2026");
+            input.setMinLines(2);
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("NEXUS AUTONOMOUS RESEARCH")
+                    .setMessage("Give NEXUS a live web research mission.")
+                    .setView(input)
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("START RESEARCH", (dialog, which) -> startResearchMission(input.getText().toString()))
+                    .show();
+        }
+
         private void processVoiceCommand(String spoken) {
             String phrase = normaliseVoice(spoken);
             if (phrase.isEmpty()) return;
@@ -1566,6 +1618,11 @@ public class MainActivity extends Activity {
                 return;
             }
             String command = phrase;
+            if (command.startsWith("research ") || command.startsWith("do research on ")
+                    || command.startsWith("search the web for ") || command.startsWith("investigate ")) {
+                startResearchMission(command);
+                return;
+            }
             String[] wakePrefixes = {"hey nexus ", "okay nexus ", "ok nexus ", "nexus "};
             for (String prefix : wakePrefixes) {
                 if (command.startsWith(prefix)) {
@@ -1676,6 +1733,19 @@ public class MainActivity extends Activity {
                 nexusView.resumeVoiceSessionAfterPermission();
             } else {
                 nexusView.updateVoiceStatus("MICROPHONE PERMISSION DENIED");
+            }
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (nexusView != null) {
+            android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
+            if (prefs.getBoolean("research_report_pending", false)) {
+                String report = prefs.getString("research_report", "NEXUS completed the research mission but no report was returned.");
+                prefs.edit().putBoolean("research_report_pending", false).apply();
+                nexusView.showNexusMessage("NEXUS LIVE RESEARCH REPORT", report, "CLOSE");
+                nexusView.speakReply(report);
             }
         }
     }
