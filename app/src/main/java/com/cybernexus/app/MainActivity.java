@@ -91,6 +91,8 @@ public class MainActivity extends Activity {
         private boolean voiceStandby = false;
         private boolean listeningNow = false;
         private boolean speechOutputActive = false;
+        private boolean speechPaused = false;
+        private boolean speechPlayerPrepared = false;
         private MediaPlayer nexusVoicePlayer;
         private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1289,7 +1291,11 @@ public class MainActivity extends Activity {
             }
 
             final String speechText = reply.trim();
-            pauseListeningForSpeech();
+            speechOutputActive = true;
+            speechPaused = false;
+            speechPlayerPrepared = false;
+            // Keep the foreground recognizer alive so Boss can interrupt playback.
+            if (voiceSessionActive && !voiceStandby && !listeningNow) voiceHandler.post(() -> beginVoiceRecognition());
             aiStatus = "NEXUS VOICE · GENERATING SPEECH";
             invalidate();
 
@@ -1346,10 +1352,10 @@ public class MainActivity extends Activity {
                             player.setDataSource(readyFile.getAbsolutePath());
                             player.setOnPreparedListener(mp -> {
                                 try {
-                                    speechOutputActive = true;
+                                    speechPlayerPrepared = true;
                                     mp.setVolume(1.0f, 1.0f);
-                                    mp.start();
-                                    aiStatus = "NEXUS SPEAKING · FISH AUDIO";
+                                    if (!speechPaused) mp.start();
+                                    aiStatus = speechPaused ? "NEXUS VOICE · PAUSED" : "NEXUS SPEAKING · FISH AUDIO";
                                     if (voiceSessionActive) {
                                         updateVoiceStatus(voiceStandby
                                                 ? "STANDBY · MICROPHONE MUTED"
@@ -1389,7 +1395,7 @@ public class MainActivity extends Activity {
                                     "Speech was generated but could not be played: "
                                             + playbackError.getMessage(),
                                     "CLOSE");
-                            if (voiceSessionActive) {
+                            if (voiceSessionActive && !voiceStandby && !listeningNow) {
                                 voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
                             }
                         }
@@ -1405,7 +1411,7 @@ public class MainActivity extends Activity {
                                 "The image analysis is ready as text, but Fish Audio could not generate speech: "
                                         + ex.getMessage(),
                                 "CLOSE");
-                        if (voiceSessionActive && !voiceStandby) {
+                        if (voiceSessionActive && !voiceStandby && !listeningNow) {
                             voiceHandler.postDelayed(() -> beginVoiceRecognition(), 900);
                         }
                         advanceResearchQueue();
@@ -1417,21 +1423,54 @@ public class MainActivity extends Activity {
         }
 
         private void pauseListeningForSpeech() {
-            if (speechOutputActive) return;
             speechOutputActive = true;
-            listeningNow = false;
-            // Remove every pending restart before stopping recognition.
-            voiceHandler.removeCallbacksAndMessages(null);
-            // cancel() alone can leave Android's recognizer callbacks alive.
-            // Destroy it completely; a fresh instance is created after playback.
-            if (speechRecognizer != null) {
-                try { speechRecognizer.cancel(); } catch (Exception ignored) {}
-                try { speechRecognizer.destroy(); } catch (Exception ignored) {}
-                speechRecognizer = null;
+            if (voiceSessionActive && !voiceStandby && !listeningNow) beginVoiceRecognition();
+        }
+
+        private void stopSpeechOutput() {
+            speechPaused = false;
+            speechPlayerPrepared = false;
+            MediaPlayer player = nexusVoicePlayer;
+            if (player != null) {
+                try { player.setOnCompletionListener(null); } catch (Exception ignored) {}
+                try { player.stop(); } catch (Exception ignored) {}
+                try { player.release(); } catch (Exception ignored) {}
+                nexusVoicePlayer = null;
             }
-            if (voiceSessionActive) {
-                updateVoiceStatus(voiceStandby ? "STANDBY · MICROPHONE MUTED" : "NEXUS SPEAKING · MICROPHONE MUTED");
+            speechOutputActive = false;
+            aiStatus = "CONNECTED · LISTENING";
+            invalidate();
+            if (voiceSessionActive && !voiceStandby && !listeningNow) voiceHandler.postDelayed(() -> beginVoiceRecognition(), 250);
+        }
+
+        private boolean handleSpeechControl(String phrase) {
+            if (phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")) {
+                speechPaused = true;
+                if (nexusVoicePlayer != null && speechPlayerPrepared) {
+                    try { if (nexusVoicePlayer.isPlaying()) nexusVoicePlayer.pause(); } catch (Exception ignored) {}
+                }
+                aiStatus = "NEXUS VOICE · MUTED / PAUSED";
+                updateVoiceStatus("SPEECH PAUSED · SAY UNMUTE TO CONTINUE");
+                invalidate();
+                return true;
             }
+            if (phrase.equals("unmute") || phrase.equals("unmute nexus") || phrase.equals("nexus unmute")) {
+                speechPaused = false;
+                if (nexusVoicePlayer != null && speechPlayerPrepared) {
+                    try { if (!nexusVoicePlayer.isPlaying()) nexusVoicePlayer.start(); } catch (Exception ignored) {}
+                }
+                aiStatus = speechOutputActive ? "NEXUS SPEAKING · FISH AUDIO" : "CONNECTED · LISTENING";
+                updateVoiceStatus(speechOutputActive ? "NEXUS SPEAKING · LISTENING FOR COMMANDS" : "LISTENING · READY FOR COMMANDS");
+                invalidate();
+                return true;
+            }
+            if (phrase.equals("enough") || phrase.equals("thats enough") || phrase.equals("stop speaking")
+                    || phrase.equals("enough nexus") || phrase.equals("nexus enough")) {
+                stopSpeechOutput();
+                updateVoiceStatus("LISTENING · READY FOR COMMANDS");
+                return true;
+            }
+            return false;
         }
 
         private void finishVoicePlayback(MediaPlayer player, File audioFile) {
@@ -1439,6 +1478,8 @@ public class MainActivity extends Activity {
             if (nexusVoicePlayer == player) nexusVoicePlayer = null;
             if (audioFile != null && audioFile.exists()) audioFile.delete();
             speechOutputActive = false;
+            speechPaused = false;
+            speechPlayerPrepared = false;
             advanceResearchQueue();
             if (voiceSessionActive) {
                 updateVoiceStatus(voiceStandby ? "STANDBY · SAY “UNMUTE NEXUS”" : "LISTENING · READY FOR COMMANDS");
@@ -1510,7 +1551,7 @@ public class MainActivity extends Activity {
         }
 
         private void beginVoiceRecognition() {
-            if (!voiceSessionActive || speechOutputActive || listeningNow) return;
+            if (!voiceSessionActive || listeningNow) return;
             try {
                 if (speechRecognizer == null) {
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
@@ -1698,6 +1739,10 @@ public class MainActivity extends Activity {
         private void processVoiceCommand(String spoken) {
             String phrase = normaliseVoice(spoken);
             if (phrase.isEmpty()) return;
+            if (speechOutputActive) {
+                handleSpeechControl(phrase);
+                return;
+            }
             if (voiceStandby) {
                 if (isWakePhrase(phrase)) {
                     voiceStandby = false;
@@ -1707,6 +1752,7 @@ public class MainActivity extends Activity {
                 invalidate();
                 return;
             }
+            if (handleSpeechControl(phrase)) return;
             if (isStandbyPhrase(phrase)) {
                 voiceStandby = true;
                 updateVoiceStatus("STANDBY · SAY “HEY NEXUS” OR “WAKE UP NEXUS”");
@@ -1807,6 +1853,14 @@ public class MainActivity extends Activity {
             voiceSessionActive = false;
             voiceStandby = false;
             listeningNow = false;
+            speechOutputActive = false;
+            speechPaused = false;
+            speechPlayerPrepared = false;
+            if (nexusVoicePlayer != null) {
+                try { nexusVoicePlayer.stop(); } catch (Exception ignored) {}
+                try { nexusVoicePlayer.release(); } catch (Exception ignored) {}
+                nexusVoicePlayer = null;
+            }
             voiceHandler.removeCallbacksAndMessages(null);
             if (speechRecognizer != null) {
                 try { speechRecognizer.cancel(); speechRecognizer.destroy(); }
