@@ -114,6 +114,9 @@ public final class NexusResearchService extends AccessibilityService {
                 String query = Uri.encode(mission);
                 Intent browser = new Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://www.google.com/search?q=" + query));
+                // Explicitly target Chrome. ACTION_VIEW without a package can be
+                // intercepted by the Google app's search/deep-link handlers.
+                browser.setPackage("com.android.chrome");
                 browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(browser);
                 // Do not depend on Chrome delivering an accessibility event.
