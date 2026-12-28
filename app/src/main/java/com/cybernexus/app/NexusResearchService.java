@@ -236,8 +236,12 @@ public final class NexusResearchService extends AccessibilityService {
      */
     private AccessibilityNodeInfo getBrowserRoot() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null && root.getChildCount() > 0) return root;
-        if (root != null) root.recycle();
+        if (root != null) {
+            StringBuilder sample = new StringBuilder();
+            appendVisibleText(root, sample, 0);
+            if (sample.length() >= 80) return root;
+            root.recycle();
+        }
         try {
             List<AccessibilityWindowInfo> windows = getWindows();
             if (windows != null) {
