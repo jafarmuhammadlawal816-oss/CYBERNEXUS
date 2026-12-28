@@ -234,90 +234,132 @@ public class MainActivity extends Activity {
             else drawRedTeam(canvas, w, h);
 
             drawNavigation(canvas, w, h);
-            postInvalidateDelayed(500);
+            postInvalidateDelayed(selected == 0 ? 80 : 350);
+        }
+
+        private void drawHudPanel(Canvas c, float l, float t, float r, float b, int accent) {
+            panel(c, l, t, r, b, shade(238, 5, 12, 22));
+            paint(Color.argb(185, Color.red(accent), Color.green(accent), Color.blue(accent)), 1.15f);
+            p.setStyle(Paint.Style.STROKE);
+            p.setShadowLayer(d(5), 0, 0, accent);
+            c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(13), d(13), p);
+            p.setStyle(Paint.Style.FILL);
+            p.clearShadowLayer();
         }
 
         private void drawCommand(Canvas c, float w, float h, float pulse, long now) {
-            // Full-screen CYBERNEXUS HUD inspired by the supplied reference.
             final float cx = w * .5f;
-            final float scale = Math.min(1f, w / 360f);
-            final float faceY = Math.max(205f, Math.min(h * .37f, 285f));
-            final float rx = 103f * scale;
-            final float ry = 119f * scale;
-            final float bottom = h - 72f;
+            final float navTop = h - 66f;
+            final float scale = Math.min(.56f, w / 640f);
+            final float heroY = Math.min(224f, Math.max(185f, h * .265f));
+            final int cyan = Color.rgb(30, 205, 255);
+            final int gold = Color.rgb(255, 190, 70);
+            final int red = Color.rgb(255, 48, 68);
 
-            // Framed identity cards.
-            panel(c, 7, 78, 108, 139, shade(235, 8, 12, 19));
-            text(c, "NEXUS", 51, 99, 10, Color.WHITE, true);
-            text(c, "AI ASSISTANT", 51, 112, 6.5f, tone(190,205,215), true);
-            text(c, "v2.0  /  CORE", 51, 128, 7.5f, tone(255,45,70), true);
-            paint(tone(255,35,75),1); p.setStyle(Paint.Style.STROKE);
-            c.drawCircle(d(29),d(108),d(17),p); p.setStyle(Paint.Style.FILL);
-            paint(Color.rgb(50,210,245),1.4f); p.setStyle(Paint.Style.STROKE);
-            c.drawCircle(d(29),d(108),d(12),p); p.setStyle(Paint.Style.FILL);
-            paint(tone(50,210,245),1); c.drawCircle(d(29),d(108),d(3),p);
+            // Compact mobile identity header.
+            paint(Color.argb(90, 20, 170, 225), 1);
+            p.setStyle(Paint.Style.STROKE);
+            c.drawRoundRect(new RectF(d(10), d(8), d(w-10), d(67)), d(14), d(14), p);
+            p.setStyle(Paint.Style.FILL);
+            text(c, "CYBER", 19, 31, 19, Color.WHITE, true);
+            text(c, "NEXUS", 79, 31, 19, red, true);
+            text(c, "NEXUS CORE  /  MOBILE COMMAND", 20, 49, 7, cyan, true);
+            paint(tone(45, 235, 155), 1);
+            c.drawCircle(d(w-83), d(23), d(4), p);
+            text(c, "ONLINE", w-73, 26, 8, tone(80,245,175), true);
+            text(c, "v2.0", w-54, 48, 7, gold, true);
 
-            panel(c, w-111, 78, w-7, 139, shade(235,8,12,19));
-            text(c,"CREATOR:",w-99,99,6.5f,tone(190,205,215),true);
-            text(c,"Jafar Muhammad",w-99,113,7.1f,Color.WHITE,false);
-            text(c,"Lawal",w-99,125,7.1f,Color.WHITE,false);
-            for(int i=0;i<4;i++) line(c,w-49+i*8,132,w-44+i*8,127,tone(255,35,65),2);
+            // Animated holographic rings behind the Iron Man identity.
+            paint(Color.argb((int)(55+55*pulse), 20, 190, 255), 1.1f);
+            p.setStyle(Paint.Style.STROKE);
+            c.drawCircle(d(cx), d(heroY+5), d(111), p);
+            c.drawCircle(d(cx), d(heroY+5), d(101), p);
+            p.setStrokeWidth(d(2.2f));
+            c.drawArc(new RectF(d(cx-116),d(heroY-111),d(cx+116),d(heroY+121)),
+                    (now-start)/18f % 360f, 82, false, p);
+            paint(gold, 1.4f);
+            c.drawArc(new RectF(d(cx-120),d(heroY-115),d(cx+120),d(heroY+125)),
+                    -((now-start)/25f % 360f), 34, false, p);
+            p.setStyle(Paint.Style.FILL);
+            drawIronManLineArt(c, cx, heroY, scale, pulse);
 
-            // Threat and device mini-panels.
-            panel(c, 7, 225, 91, 324, shade(230,7,12,18));
-            text(c,"THREAT INTEL",14,240,6.2f,tone(190,225,235),true);
-            text(c,"GLOBAL MONITOR",14,253,5.5f,tone(90,195,215),true);
-            paint(tone(40,160,180),.6f); p.setStyle(Paint.Style.STROKE);
-            c.drawOval(new RectF(d(16),d(263),d(82),d(292)),p); p.setStyle(Paint.Style.FILL);
-            for(int i=0;i<3;i++){
-                paint(i==0?tone(50,220,145):tone(255,55,70),1);
-                c.drawCircle(d(16),d(303+i*7),d(2),p);
-                text(c,new String[]{"SAFE","NO THREAT","MONITORING"}[i],22,306+i*7,5.7f,Color.WHITE,false);
+            // Compact status tiles: reflect available app states, not simulated scans.
+            float statusTop = navTop - 395f;
+            float gap = 5f;
+            float tileW = (w - 24f - gap*3f) / 4f;
+            String[] statusNames = {"CORE", "VOICE", "RESEARCH", "VISION"};
+            String[] statusValues = {"ONLINE", voiceStandby ? "STANDBY" : (voiceSessionActive ? "ACTIVE" : "READY"),
+                    NexusResearchService.isEnabled(MainActivity.this) ? "READY" : "SETUP",
+                    visionBusy ? "BUSY" : "READY"};
+            int[] statusColors = {tone(55,235,165), cyan, gold, cyan};
+            for (int i=0;i<4;i++) {
+                float left=12f+i*(tileW+gap);
+                drawHudPanel(c,left,statusTop,left+tileW,statusTop+39,statusColors[i]);
+                paint(statusColors[i],1);
+                c.drawCircle(d(left+12),d(statusTop+13),d(3),p);
+                text(c,statusNames[i],left+20,statusTop+16,6.2f,Color.WHITE,true);
+                text(c,statusValues[i],left+7,statusTop+31,6.8f,statusColors[i],true);
             }
-            panel(c,w-91,225,w-7,324,shade(230,7,12,18));
-            text(c,"DEVICE STATUS",w-83,240,6.2f,tone(190,225,235),true);
-            paint(tone(45,230,135),1); c.drawCircle(d(w-78),d(257),d(3.5f),p);
-            text(c,"ONLINE",w-69,260,6.5f,tone(40,235,170),true);
-            text(c,"▣  "+(internetValidated?"CONNECTED":"OFFLINE"),w-83,278,6,Color.WHITE,false);
-            text(c,"⌁  "+networkType,w-83,294,6,Color.WHITE,false);
-            text(c,"◆  SYNCED",w-83,310,6,Color.WHITE,false);
 
-            // Hero artwork is drawn directly inside this HUD, not layered above it.
-            drawIronManLineArt(c, cx, faceY, scale, pulse);
-            float coreY=faceY+ry*1.48f;
+            // Live intelligence card uses only the actual network state available to the app.
+            float intelTop = navTop - 345f;
+            drawHudPanel(c,12,intelTop,w-12,intelTop+77,cyan);
+            text(c,"LIVE INTELLIGENCE",24,intelTop+19,10,Color.WHITE,true);
+            text(c,"DEVICE CONNECTIVITY",24,intelTop+35,6.5f,cyan,true);
+            text(c,networkType+"  ·  "+(internetValidated?"INTERNET VALIDATED":"VALIDATION PENDING"),
+                    24,intelTop+52,7.2f,Color.WHITE,false);
+            text(c,"TAP TO REFRESH",24,intelTop+67,5.8f,gold,true);
+            // Moving scan line and signal bars.
+            float scanX=28f+(float)((now-start)%2600)/2600f*(w-56f);
+            line(c,scanX,intelTop+9,scanX,intelTop+67,Color.argb(110,30,205,255),1.2f);
+            for(int i=0;i<12;i++){
+                float bh=5f+(float)(Math.abs(Math.sin((now-start)/280.0+i*.7))*13f);
+                paint(Color.argb(150,30,205,255),1);
+                c.drawRoundRect(new RectF(d(w-103+i*6),d(intelTop+60-bh),d(w-100+i*6),d(intelTop+60)),d(2),d(2),p);
+            }
 
-            // Listening display and central microphone control.
-            float listenY=Math.min(bottom-105,Math.max(coreY+68,h*.76f));
-            panel(c, w*.22f, listenY-34, w*.78f, listenY+29, shade(245,18,3,10));
-            paint(tone(255,35,65),2); p.setStyle(Paint.Style.STROKE);
-            c.drawRoundRect(new RectF(d(w*.22f),d(listenY-34),d(w*.78f),d(listenY+29)),d(13),d(13),p);
-            p.setStyle(Paint.Style.FILL);
-            String voiceLabel=voiceStandby?"STANDBY":(voiceSessionActive?(speechOutputActive?"NEXUS SPEAKING":"LISTENING"):"VOICE READY");
-            text(c,"≋  "+voiceLabel+"  ≋",cx-48,listenY-3,11,Color.WHITE,true);
-            text(c,voiceStandby?"Say “UNMUTE NEXUS”":(voiceSessionActive?"Speak now…":"Tap microphone to activate"),cx-37,listenY+17,7.5f,tone(210,215,225),false);
+            // Four real quick actions in a two-column mobile grid.
+            float quickTop=navTop-255f;
+            text(c,"QUICK ACTIONS",16,quickTop+10,9,Color.WHITE,true);
+            String[] actions={"RESEARCH","VISION","RED TEAM","BLUE TEAM"};
+            String[] hints={"LIVE WEB MISSION","CAMERA ANALYSIS","AUTHORISED TESTS","DEFENSIVE SECURITY"};
+            int[] accents={cyan,cyan,red,tone(70,145,255)};
+            for(int i=0;i<4;i++){
+                int col=i%2,row=i/2;
+                float left=12+col*(w-30)/2f;
+                float right=left+(w-42)/2f;
+                float top=quickTop+19+row*47;
+                drawHudPanel(c,left,top,right,top+40,accents[i]);
+                text(c,actions[i],left+10,top+17,8,Color.WHITE,true);
+                text(c,hints[i],left+10,top+30,5.5f,accents[i],true);
+                paint(accents[i],1.4f);
+                c.drawCircle(d(right-14),d(top+20),d(5),p);
+            }
 
-            float micY=Math.min(bottom-25,listenY+94);
-            paint(Color.argb(55,20,200,255),1); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.2f));
-            c.drawCircle(d(cx),d(micY),d(53),p); c.drawCircle(d(cx),d(micY),d(43),p);
-            paint(tone(255,30,65),2); c.drawCircle(d(cx),d(micY),d(37),p);
-            p.setStyle(Paint.Style.FILL);
-            paint(Color.WHITE,1);
-            c.drawRoundRect(new RectF(d(cx-5),d(micY-17),d(cx+5),d(micY+9)),d(5),d(5),p);
-            paint(Color.WHITE,2); p.setStyle(Paint.Style.STROKE);
-            c.drawArc(new RectF(d(cx-12),d(micY-13),d(cx+12),d(micY+14)),0,180,false,p);
-            c.drawLine(d(cx),d(micY+14),d(cx),d(micY+21),p);
-            c.drawLine(d(cx-7),d(micY+21),d(cx+7),d(micY+21),p);
-            p.setStyle(Paint.Style.FILL);
-
-            panel(c,7,micY-43,88,micY+45,shade(230,7,12,18));
-            paint(tone(255,35,65),1); c.drawCircle(d(24),d(micY-20),d(5),p);
-            text(c,voiceStandby?"STANDBY":"ONLINE",35,micY-17,7.5f,Color.WHITE,true);
-            text(c,"NEXUS READY",17,micY+4,6.2f,tone(190,205,215),false);
-            panel(c,w-91,micY-43,w-7,micY+45,shade(230,7,12,18));
-            text(c,"VOICE CONTROL",w-83,micY-22,6.5f,tone(190,225,235),true);
-            text(c,"✓ Wake word: NEXUS",w-83,micY-7,5.6f,tone(255,70,90),true);
-            text(c,"✓ Voice active",w-83,micY+8,5.6f,tone(255,70,90),true);
-            text(c,"✓ AI ready",w-83,micY+23,5.6f,tone(255,70,90),true);
+            // Voice command dock, with a high-energy animated waveform.
+            float voiceTop=navTop-132f;
+            drawHudPanel(c,12,voiceTop,w-12,navTop-8,gold);
+            String voiceLabel=voiceStandby?"STANDBY":(speechOutputActive?(speechPaused?"SPEECH PAUSED":"NEXUS SPEAKING")
+                    :(voiceSessionActive?"NEXUS LISTENING":"VOICE CONTROL READY"));
+            text(c,voiceLabel,24,voiceTop+20,9,voiceStandby?gold:tone(60,245,185),true);
+            float waveY=voiceTop+48;
+            for(int i=0;i<35;i++){
+                float x=24+i*(w-48)/34f;
+                float amplitude=(float)Math.abs(Math.sin((now-start)/145.0+i*.58));
+                float height=4+amplitude*(speechOutputActive?17:11);
+                paint(Color.argb(210,30,205,255),1.5f);
+                c.drawRoundRect(new RectF(d(x),d(waveY-height),d(x+2),d(waveY+height)),d(2),d(2),p);
+            }
+            text(c,"MUTE",w*.19f-13,voiceTop+105,7,Color.WHITE,true);
+            text(c,"UNMUTE",w*.50f-20,voiceTop+105,7,Color.WHITE,true);
+            text(c,"ENOUGH",w*.81f-22,voiceTop+105,7,Color.WHITE,true);
+            for(int i=0;i<3;i++){
+                float x=w*(.19f+i*.31f);
+                paint(i==2?red:cyan,1.2f);
+                p.setStyle(Paint.Style.STROKE);
+                c.drawRoundRect(new RectF(d(x-34),d(voiceTop+82),d(x+34),d(voiceTop+116)),d(9),d(9),p);
+                p.setStyle(Paint.Style.FILL);
+            }
         }
 
         private void drawIronManLineArt(Canvas c, float cx, float cy, float scale, float pulse) {
@@ -701,18 +743,27 @@ public class MainActivity extends Activity {
         }
 
         private void drawNavigation(Canvas c, float w, float h) {
-            float top = h - 66;
-            paint(shade(250,5,2,6),1); c.drawRect(0,d(top),getWidth(),getHeight(),p);
-            line(c,0,top,w,top,shade(100,255,35,65),1);
-            float itemW=w/tabs.length;
-            for(int i=0;i<tabs.length;i++){
-                float x=itemW*i+itemW/2;
-                int col=i==selected?tone(255,55,78):tone(120,75,88);
-                if(i==selected){paint(shade(55,255,25,55),1);c.drawRoundRect(new RectF(d(itemW*i+5),d(top+7),d(itemW*(i+1)-5),d(h-5)),d(10),d(10),p);}
-                text(c,new String[]{"⌂","✧","⌁","◇","▤","⚔"}[i],x-5,top+27,15,col,true);
-                String label=tabs[i];float size=label.length()>8?5.5f:6.5f;
-                paint(col,1);p.setTextSize(d(size));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                c.drawText(label,d(x-p.measureText(label)/density/2),d(top+45),p);
+            float top=h-66f;
+            paint(Color.argb(248,3,7,14),1);
+            c.drawRect(0,d(top),getWidth(),getHeight(),p);
+            line(c,0,top,w,top,shade(170,30,205,255),1.2f);
+            String[] labels={"HOME","RESEARCH","VISION","SECURITY","SETTINGS"};
+            String[] glyphs={"⌂","◎","◉","⬡","⚙"};
+            for(int i=0;i<labels.length;i++){
+                float itemW=w/labels.length;
+                float x=itemW*i+itemW*.5f;
+                boolean active=(i==0&&selected==0)||(i==3&&selected==5);
+                int col=active?Color.rgb(255,190,70):Color.rgb(125,170,195);
+                if(active){
+                    paint(Color.argb(35,255,180,55),1);
+                    c.drawRoundRect(new RectF(d(itemW*i+4),d(top+5),d(itemW*(i+1)-4),d(h-5)),d(10),d(10),p);
+                    paint(col,1.2f);p.setStyle(Paint.Style.STROKE);
+                    c.drawRoundRect(new RectF(d(itemW*i+4),d(top+5),d(itemW*(i+1)-4),d(h-5)),d(10),d(10),p);
+                    p.setStyle(Paint.Style.FILL);
+                }
+                text(c,glyphs[i],x-6,top+27,16,col,true);
+                paint(col,1);p.setTextSize(d(6.1f));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                c.drawText(labels[i],d(x-p.measureText(labels[i])/density/2),d(top+46),p);
             }
         }
 
@@ -1905,20 +1956,51 @@ public class MainActivity extends Activity {
             if(e.getAction()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();return true;}
             if(e.getAction()==MotionEvent.ACTION_UP){
                 float w=getWidth()/density,h=getHeight()/density;
-                if(downY/density>h-75){
-                    int index=Math.min(tabs.length-1,Math.max(0,(int)((e.getX()/density)/w*tabs.length)));
-                    selected=index;invalidate();return true;
+                float x=e.getX()/density,y=e.getY()/density;
+                float navTop=h-66f;
+                if(y>=navTop){
+                    int index=Math.min(4,Math.max(0,(int)(x/w*5f)));
+                    if(index==0){selected=0;invalidate();}
+                    else if(index==1){showResearchMissionDialog();}
+                    else if(index==2){startVisionCapture();}
+                    else if(index==3){selected=5;showRedTeamConsole();invalidate();}
+                    else {selected=2;configureAiEndpoint();invalidate();}
+                    return true;
                 }
                 if(Math.abs(e.getX()-downX)>d(70)){
-                    selected=Math.min(tabs.length-1,Math.max(0,selected+(e.getX()<downX?1:-1)));
+                    selected=Math.max(0,Math.min(tabs.length-1,selected+(e.getX()<downX?1:-1)));
                     invalidate();return true;
                 }
-                float x=e.getX()/density,y=e.getY()/density;
-                if(selected==0 && x>w*.36f && x<w*.64f && y>h-185){showVoiceControl();return true;}
-                if(selected==0 && x>w*.28f && x<w*.72f && y>125 && y<h-185){startVisionCapture();return true;}
-                if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
-                if(selected==3 && y>190 && y<275){showThreatLookup();return true;}
-                if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
+                if(selected==0){
+                    float voiceTop=navTop-132f;
+                    float quickTop=navTop-255f;
+                    float intelTop=navTop-345f;
+                    if(y>=voiceTop && y<navTop-8f){
+                        if(y>=voiceTop+78f){
+                            if(x<w*.34f) handleSpeechControl("mute");
+                            else if(x<w*.67f) handleSpeechControl("unmute");
+                            else handleSpeechControl("enough");
+                        } else showVoiceControl();
+                        invalidate();return true;
+                    }
+                    if(y>=quickTop+19f && y<quickTop+113f){
+                        int col=x<w*.5f?0:1;
+                        int row=y<quickTop+66f?0:1;
+                        int action=row*2+col;
+                        if(action==0) showResearchMissionDialog();
+                        else if(action==1) startVisionCapture();
+                        else if(action==2){selected=5;showRedTeamConsole();}
+                        else {selected=1;showAiChatInput();}
+                        invalidate();return true;
+                    }
+                    if(y>=intelTop && y<intelTop+77f){refreshNetwork();return true;}
+                    if(y>=navTop-395f && y<navTop-356f){showVoiceControl();return true;}
+                    if(y>=75f && y<navTop-395f){showStatusReport();return true;}
+                    return true;
+                }
+                if(selected==2){refreshNetwork();return true;}
+                if(selected==3){showThreatLookup();return true;}
+                if(selected==4){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
                 if(selected==5){showRedTeamConsole();return true;}
                 if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
                 if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
