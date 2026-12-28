@@ -1579,7 +1579,7 @@ public class MainActivity extends Activity {
             }
             Intent start = new Intent(MainActivity.this, NexusResearchService.class);
             start.setAction(NexusResearchService.ACTION_START);
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(start); else startService(start);
+            startService(start);
             showNexusMessage("NEXUS RESEARCH ACTIVE", "Mission: " + clean
                     + "\n\nNEXUS is opening the browser and collecting visible public research pages. A stop control will remain in the notification shade.", "UNDERSTOOD");
         }
