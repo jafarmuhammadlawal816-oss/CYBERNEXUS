@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
         private SpeechRecognizer speechRecognizer;
         private final Handler voiceHandler = new Handler(Looper.getMainLooper());
         private AlertDialog voiceDialog;
+        private AlertDialog researchReportDialog;
         private TextView voiceStatusView;
         private boolean voiceSessionActive = false;
         private boolean voiceStandby = false;
@@ -1044,6 +1045,7 @@ public class MainActivity extends Activity {
             AlertDialog dialog = new AlertDialog.Builder(MainActivity.this).create();
             dialog.setView(shell, 0, 0, 0, 0);
             close.setOnClickListener(v -> dialog.dismiss());
+            if ("NEXUS LIVE RESEARCH REPORT".equals(heading)) researchReportDialog = dialog;
             dialog.show();
             if (dialog.getWindow() != null) {
                 dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -1461,10 +1463,11 @@ public class MainActivity extends Activity {
                 prefs.edit().putInt("research_queue_index", nextIndex).apply();
                 if (!next.isEmpty()) {
                     voiceHandler.postDelayed(() -> {
-                        showNexusMessage("NEXT RESEARCH MISSION",
-                                "The previous report is complete. NEXUS is starting the next mission: " + next,
-                                "CONTINUE");
-                        launchResearchMission(next);
+                        if (researchReportDialog != null && researchReportDialog.isShowing()) {
+                            researchReportDialog.dismiss();
+                        }
+                        researchReportDialog = null;
+                        launchResearchMission(next, false);
                     }, 900);
                 }
             } catch (Exception ex) {
@@ -1603,10 +1606,10 @@ public class MainActivity extends Activity {
                     .putString("research_queue", queue.toString())
                     .putInt("research_queue_index", 0)
                     .remove("research_next_mission").apply();
-            launchResearchMission(missions.get(0));
+            launchResearchMission(missions.get(0), true);
         }
 
-        private void launchResearchMission(String clean) {
+        private void launchResearchMission(String clean, boolean announce) {
             if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) return;
             getSharedPreferences("nexus", MODE_PRIVATE).edit()
                     .putString("research_mission", clean)
@@ -1631,8 +1634,13 @@ public class MainActivity extends Activity {
             Intent start = new Intent(MainActivity.this, NexusResearchService.class);
             start.setAction(NexusResearchService.ACTION_START);
             startService(start);
-            showNexusMessage("NEXUS RESEARCH ACTIVE", "Mission: " + clean
-                    + "\n\nNEXUS is opening the browser and collecting visible public research pages. A stop control will remain in the notification shade.", "UNDERSTOOD");
+            if (announce) {
+                showNexusMessage("NEXUS RESEARCH ACTIVE", "Mission: " + clean
+                        + "\n\nNEXUS is opening the browser and collecting visible public research pages. A stop control will remain in the notification shade.", "UNDERSTOOD");
+            } else {
+                aiStatus = "NEXUS RESEARCH · NEXT MISSION";
+                invalidate();
+            }
         }
 
         private void showResearchMissionDialog() {
