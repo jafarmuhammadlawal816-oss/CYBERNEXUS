@@ -94,7 +94,7 @@ final class RedTeamEngine {
             try (Socket socket = new Socket()) {
                 socket.connect(new InetSocketAddress(address, port), 650);
                 reachable = true;
-            } catch (java.net.SocketTimeoutException | java.net.ConnectException ignored) {
+            } catch (java.io.IOException ignored) {
                 // A closed or filtered port is an expected result of this limited check.
             }
             out.append(reachable ? "[ACCEPTING] " : "[NOT REACHABLE] ")
