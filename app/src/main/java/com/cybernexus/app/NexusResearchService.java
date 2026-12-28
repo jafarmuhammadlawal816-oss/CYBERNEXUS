@@ -123,7 +123,13 @@ public final class NexusResearchService extends AccessibilityService {
         handler.postDelayed(captureRunnable, 1800);
     }
 
-    private final Runnable captureRunnable = () -> {
+    private final Runnable captureRunnable = new Runnable() {
+        @Override public void run() {
+            capturePage();
+        }
+    };
+
+    private void capturePage() {
         if (!active) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
@@ -190,7 +196,8 @@ public final class NexusResearchService extends AccessibilityService {
         } finally {
             root.recycle();
         }
-    };
+    
+    }
 
     private boolean performScrollForward(AccessibilityNodeInfo node) {
         if (node == null) return false;
