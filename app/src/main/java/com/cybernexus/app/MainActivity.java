@@ -153,24 +153,40 @@ public class MainActivity extends Activity {
             c.drawText(s, d(x), d(y), p);
         }
         private void panel(Canvas c, float l, float t, float r, float b, int fill) {
-            // Precision-cut aerospace HUD surface with layered metallic depth.
-            float cut=Math.min(12f,Math.max(5f,(r-l)*.055f));
+            // Layered aerospace glass: shadow, dark titanium face, bevel and emissive trim.
+            float cut=Math.min(13f,Math.max(5f,(r-l)*.055f));
             android.graphics.Path shape=new android.graphics.Path();
             shape.moveTo(d(l+cut),d(t)); shape.lineTo(d(r-cut),d(t));
             shape.lineTo(d(r),d(t+cut)); shape.lineTo(d(r),d(b-cut));
             shape.lineTo(d(r-cut),d(b)); shape.lineTo(d(l+cut),d(b));
             shape.lineTo(d(l),d(b-cut)); shape.lineTo(d(l),d(t+cut)); shape.close();
-            paint(Color.rgb(3,9,17),1); p.setStyle(Paint.Style.FILL);
+            c.save();
+            c.translate(0,d(3));
+            paint(Color.argb(150,0,0,0),1);p.setStyle(Paint.Style.FILL);
+            c.drawPath(shape,p);
+            c.restore();
+            paint(Color.WHITE,1);p.setStyle(Paint.Style.FILL);
             p.setShader(new LinearGradient(d(l),d(t),d(r),d(b),
-                    new int[]{Color.rgb(22,5,12),Color.rgb(7,9,16),Color.rgb(2,4,9)},
-                    new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
-            c.drawPath(shape,p); p.setShader(null);
-            paint(Color.argb(165,255,35,55),.85f); p.setStyle(Paint.Style.STROKE);
-            c.drawPath(shape,p); p.setStyle(Paint.Style.FILL);
-            line(c,l+cut+3,t+2,r-cut-3,t+2,Color.argb(90,255,90,105),.65f);
-            line(c,l+4,b-3,l+cut+13,b-3,Color.argb(145,255,35,55),1f);
-            line(c,r-cut-13,b-3,r-4,b-3,Color.argb(90,155,20,35),.7f);
+                    new int[]{Color.rgb(34,10,18),Color.rgb(10,13,21),Color.rgb(2,5,11)},
+                    new float[]{0f,.42f,1f},Shader.TileMode.CLAMP));
+            c.drawPath(shape,p);p.setShader(null);
+            // Inner glass sheen and lower bevel simulate a machined 3D frame.
+            paint(Color.argb(85,255,255,255),.7f);p.setStyle(Paint.Style.STROKE);
+            android.graphics.Path inner=new android.graphics.Path();
+            inner.moveTo(d(l+cut+3),d(t+3));inner.lineTo(d(r-cut-3),d(t+3));
+            inner.lineTo(d(r-3),d(t+cut+3));inner.lineTo(d(r-3),d(b-cut-3));
+            c.drawPath(inner,p);
+            p.setStyle(Paint.Style.FILL);
+            paint(Color.argb(185,255,35,55),1.05f);p.setStyle(Paint.Style.STROKE);
+            c.drawPath(shape,p);p.setStyle(Paint.Style.FILL);
+            line(c,l+cut+4,t+2,r-cut-4,t+2,Color.argb(145,255,105,115),.8f);
+            line(c,l+4,b-3,l+cut+16,b-3,Color.argb(190,255,35,55),1.3f);
+            line(c,r-cut-16,b-3,r-4,b-3,Color.argb(105,130,35,50),.8f);
+            // Small illuminated corner notches.
+            line(c,l+3,t+cut+3,l+cut+3,t+3,Color.argb(200,255,45,65),1.1f);
+            line(c,r-cut-3,b-3,r-3,b-cut-3,Color.argb(145,255,45,65),1f);
         }
+
         private void line(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
             paint(color, width); p.setStyle(Paint.Style.STROKE);
             c.drawLine(d(x1), d(y1), d(x2), d(y2), p); p.setStyle(Paint.Style.FILL);
@@ -216,25 +232,28 @@ public class MainActivity extends Activity {
             long now = System.currentTimeMillis();
             float pulse = (float)(0.5 + 0.5 * Math.sin((now - start) / 650.0));
             paint(Color.BLACK,1);
-            p.setShader(new LinearGradient(0,0,0,getHeight(),
-                    new int[]{Color.rgb(5,12,22),Color.rgb(1,4,9),Color.rgb(2,7,13)},
+            p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),
+                    new int[]{Color.rgb(12,2,7),Color.rgb(2,3,8),Color.rgb(8,2,6)},
                     null,Shader.TileMode.CLAMP));
             canvas.drawRect(0,0,getWidth(),getHeight(),p);p.setShader(null);
-            // Fine cyan technical grid and subtle atmospheric illumination.
-            for(int x=0;x<w;x+=28) line(canvas,x,0,x,h,Color.argb(13,70,205,245),.45f);
-            for(int y=0;y<h;y+=28) line(canvas,0,y,w,y,Color.argb(12,70,205,245),.45f);
-            paint(Color.argb(20,0,175,255),1);
-            p.setShader(new RadialGradient(d(w*.5f),d(h*.40f),d(w*.72f),
-                    new int[]{Color.argb(20,0,160,220),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
+            // Restrained red technical grid, with cyan reserved for active telemetry.
+            for(int x=0;x<w;x+=30) line(canvas,x,0,x,h,Color.argb(9,255,35,55),.45f);
+            for(int y=0;y<h;y+=30) line(canvas,0,y,w,y,Color.argb(8,255,35,55),.45f);
+            p.setShader(new RadialGradient(d(w*.5f),d(h*.39f),d(w*.78f),
+                    new int[]{Color.argb(25,170,8,28),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
             canvas.drawRect(0,0,getWidth(),getHeight(),p);p.setShader(null);
+            // Animated red scanner trace gives every screen a subtle live-system feel.
+            float scanY=((now-start)/18f)%(Math.max(1,h));
+            line(canvas,0,scanY,w,scanY,Color.argb(24,255,35,55),1f);
 
             if (selected != 0) {
-                text(canvas, "CYBER", 18, 34, 19, Color.WHITE, true);
-                text(canvas, "NEXUS", 76, 34, 19, tone(255, 48, 72), true);
-                text(canvas, "SECURITY COMMAND CENTRE", 19, 51, 7, tone(170, 105, 120), true);
-                paint(tone(35, 220, 157), 1); canvas.drawCircle(d(w - 22), d(25), d(3.5f), p);
-                text(canvas, "SYSTEM ONLINE", w - 106, 29, 8, tone(255, 70, 85), true);
-                line(canvas, 16, 63, w - 16, 63, shade(85, 255, 35, 65), 1);
+                panel(canvas,9,8,w-9,60,Color.rgb(7,8,14));
+                text(canvas, "CYBER", 18, 32, 19, Color.WHITE, true);
+                text(canvas, "NEXUS", 76, 32, 19, tone(255, 48, 72), true);
+                text(canvas, "N E X U S   C O R E", 19, 49, 6.5f, tone(195, 205, 215), true);
+                paint(tone(35, 220, 157), 1); canvas.drawCircle(d(w - 22), d(22), d(3.5f), p);
+                text(canvas, "ONLINE", w - 64, 25, 7.5f, tone(35, 220, 157), true);
+                line(canvas, 16, 57, w - 16, 57, shade(90, 255, 35, 65), .9f);
             }
 
             if (selected == 0) drawCommand(canvas, w, h, pulse, now);
