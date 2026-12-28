@@ -1,0 +1,3 @@
+<resources>
+    <string name="nexus_research_accessibility_description">Collects visible public web page text in supported browsers only while a user-started NEXUS research mission is active. It does not collect passwords or private messages. A notification provides a stop control.</string>
+</resources>
