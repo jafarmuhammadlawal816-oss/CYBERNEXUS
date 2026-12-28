@@ -171,10 +171,10 @@ public final class NexusResearchService extends AccessibilityService {
                 } else {
                     showResearchNotification("Search results ready — browser did not expose a clickable result");
                 }
-            } else if (!searchPage && !pageUrl.isEmpty()) {
+            } else if (!searchPage && (!pageUrl.isEmpty() || scrollingArticle)) {
                 scrollingArticle = true;
                 if (scrollSteps < 6) {
-                    boolean moved = root.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                    boolean moved = performScrollForward(root);
                     scrollSteps++;
                     showResearchNotification("Reading source " + sourcePagesOpened
                             + " · scroll " + scrollSteps + "/6");
@@ -191,6 +191,20 @@ public final class NexusResearchService extends AccessibilityService {
             root.recycle();
         }
     };
+
+    private boolean performScrollForward(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        if (node.isScrollable()
+                && node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            boolean moved = performScrollForward(child);
+            child.recycle();
+            if (moved) return true;
+        }
+        return node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+    }
 
     private boolean clickFirstOrganicResult(AccessibilityNodeInfo node) {
         if (node == null) return false;
