@@ -662,7 +662,7 @@ public class MainActivity extends Activity {
             text(c,"AUTHORIZED SECURITY ASSESSMENT ENGINE",18,110,7,tone(165,105,120),true);
             panel(c,18,128,w-18,205,shade(225,13,3,9));
             text(c,"CONTROLLED TESTING",31,151,8,tone(255,55,78),true);
-            text(c,"Single target · Explicit permission · No exploitation",31,170,7,Color.WHITE,false);
+            text(c,"Live checks · Explicit permission · Non-destructive",31,170,7,Color.WHITE,false);
             text(c,"WEB  /  NETWORK  /  ANDROID APP",31,188,7,tone(75,215,235),true);
             panel(c,18,220,w-18,326,shade(225,13,3,9));
             text(c,redTeamBusy?"ASSESSMENT RUNNING…":"LATEST ASSESSMENT",31,245,8,tone(255,55,78),true);
@@ -674,7 +674,7 @@ public class MainActivity extends Activity {
             }
             panel(c,18,345,w-18,395,shade(225,18,4,11));
             text(c,"TAP TO CONFIGURE AN AUTHORIZED TEST",31,373,8,tone(255,75,105),true);
-            text(c,"No subnet sweeps, exploits or credential attacks.",31,387,6.5f,tone(185,175,185),false);
+            text(c,"No exploit payloads, logins or destructive actions.",31,387,6.5f,tone(185,175,185),false);
         }
 
         private void drawAcademy(Canvas c, float w, float h) {
@@ -873,12 +873,12 @@ public class MainActivity extends Activity {
             shell.setPadding(pad,pad,pad,pad);
             shell.setBackground(nexusSurface(Color.rgb(10,4,11),Color.rgb(150,22,48)));
             shell.addView(nexusLabel("CYBERNEXUS  /  AUTHORIZED TESTING",9,Color.rgb(255,75,105),true));
-            TextView intro = nexusLabel("Select one assessment target. Active checks are limited to that single target.",11,Color.WHITE,false);
+            TextView intro = nexusLabel("Select one authorized target. NEXUS will perform live DNS, TLS, HTTPS or TCP checks and return observed evidence. No exploit payloads are sent.",11,Color.WHITE,false);
             intro.setPadding(0,(int)d(8),0,(int)d(10));
             shell.addView(intro);
             RadioGroup modes = new RadioGroup(MainActivity.this);
             modes.setOrientation(RadioGroup.VERTICAL);
-            String[] labels = {"Website security (HTTPS + response headers)","Network host (six fixed TCP ports)","Android app self-audit (CYBERNEXUS only)"};
+            String[] labels = {"Website security (live DNS + TLS + HTTPS headers)","Network host (19 TCP ports)","Android app self-audit (CYBERNEXUS only)"};
             for(int i=0;i<labels.length;i++){
                 RadioButton option = new RadioButton(MainActivity.this);
                 option.setId(4100+i); option.setText(labels[i]); option.setTextColor(Color.WHITE); option.setTextSize(12);
