@@ -138,11 +138,9 @@ public class MainActivity extends Activity {
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
         }
         private int tone(int r, int g, int b) {
-            int max = Math.max(r, Math.max(g, b));
-            int min = Math.min(r, Math.min(g, b));
-            if (max - min < 24) return Color.rgb(r, g, b);
-            int luminance = (r * 299 + g * 587 + b * 114) / 1000;
-            return Color.rgb(Math.min(255, luminance + 34), Math.min(112, luminance / 5), Math.min(132, luminance / 4));
+            // Preserve the authored HUD palette instead of remapping cyan/steel to muddy tones.
+            return Color.rgb(Math.max(0,Math.min(255,r)),
+                    Math.max(0,Math.min(255,g)),Math.max(0,Math.min(255,b)));
         }
         private void paint(int color, float width) {
             p.reset(); p.setAntiAlias(true); p.setColor(color); p.setStrokeWidth(d(width));
@@ -155,18 +153,23 @@ public class MainActivity extends Activity {
             c.drawText(s, d(x), d(y), p);
         }
         private void panel(Canvas c, float l, float t, float r, float b, int fill) {
-            paint(tone(45, 10, 18), 1);
-            p.setShadowLayer(d(9), 0, d(2), tone(220, 12, 38));
-            p.setStyle(Paint.Style.FILL);
-            RectF bounds = new RectF(d(l), d(t), d(r), d(b));
-            p.setShader(new LinearGradient(d(l), d(t), d(r), d(b),
-                    new int[]{tone(28, 8, 15), fill, tone(8, 3, 8)}, null, Shader.TileMode.CLAMP));
-            c.drawRoundRect(bounds, d(16), d(16), p);
-            p.setShader(null); p.clearShadowLayer();
-            paint(shade(120, 255, 55, 85), 1); p.setStyle(Paint.Style.STROKE);
-            p.setShadowLayer(d(5), 0, 0, tone(255, 20, 55));
-            c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(16), d(16), p);
-            p.setStyle(Paint.Style.FILL);
+            // Precision-cut aerospace HUD surface with layered metallic depth.
+            float cut=Math.min(12f,Math.max(5f,(r-l)*.055f));
+            android.graphics.Path shape=new android.graphics.Path();
+            shape.moveTo(d(l+cut),d(t)); shape.lineTo(d(r-cut),d(t));
+            shape.lineTo(d(r),d(t+cut)); shape.lineTo(d(r),d(b-cut));
+            shape.lineTo(d(r-cut),d(b)); shape.lineTo(d(l+cut),d(b));
+            shape.lineTo(d(l),d(b-cut)); shape.lineTo(d(l),d(t+cut)); shape.close();
+            paint(Color.rgb(3,9,17),1); p.setStyle(Paint.Style.FILL);
+            p.setShader(new LinearGradient(d(l),d(t),d(r),d(b),
+                    new int[]{Color.rgb(13,27,42),fill,Color.rgb(3,8,15)},
+                    new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
+            c.drawPath(shape,p); p.setShader(null);
+            paint(Color.argb(115,85,205,235),.7f); p.setStyle(Paint.Style.STROKE);
+            c.drawPath(shape,p); p.setStyle(Paint.Style.FILL);
+            line(c,l+cut+3,t+2,r-cut-3,t+2,Color.argb(75,160,225,245),.6f);
+            line(c,l+4,b-3,l+cut+13,b-3,Color.argb(120,255,55,75),1f);
+            line(c,r-cut-13,b-3,r-4,b-3,Color.argb(80,60,205,245),.7f);
         }
         private void line(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
             paint(color, width); p.setStyle(Paint.Style.STROKE);
@@ -212,12 +215,18 @@ public class MainActivity extends Activity {
             float w = getWidth() / density, h = getHeight() / density;
             long now = System.currentTimeMillis();
             float pulse = (float)(0.5 + 0.5 * Math.sin((now - start) / 650.0));
-            paint(tone(5, 2, 7), 1);
-            p.setShader(new LinearGradient(0, 0, 0, getHeight(),
-                    new int[]{tone(18, 3, 9), tone(3, 1, 4)}, null, Shader.TileMode.CLAMP));
-            canvas.drawRect(0, 0, getWidth(), getHeight(), p); p.setShader(null);
-            for (int x = 0; x < w; x += 24) line(canvas, x, 0, x, h, shade(22, 255, 24, 55), .5f);
-            for (int y = 0; y < h; y += 24) line(canvas, 0, y, w, y, shade(22, 255, 24, 55), .5f);
+            paint(Color.BLACK,1);
+            p.setShader(new LinearGradient(0,0,0,getHeight(),
+                    new int[]{Color.rgb(5,12,22),Color.rgb(1,4,9),Color.rgb(2,7,13)},
+                    null,Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,getWidth(),getHeight(),p);p.setShader(null);
+            // Fine cyan technical grid and subtle atmospheric illumination.
+            for(int x=0;x<w;x+=28) line(canvas,x,0,x,h,Color.argb(13,70,205,245),.45f);
+            for(int y=0;y<h;y+=28) line(canvas,0,y,w,y,Color.argb(12,70,205,245),.45f);
+            paint(Color.argb(20,0,175,255),1);
+            p.setShader(new RadialGradient(d(w*.5f),d(h*.40f),d(w*.72f),
+                    new int[]{Color.argb(20,0,160,220),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,getWidth(),getHeight(),p);p.setShader(null);
 
             if (selected != 0) {
                 text(canvas, "CYBER", 18, 34, 19, Color.WHITE, true);
@@ -787,22 +796,24 @@ public class MainActivity extends Activity {
 
         private void drawNavigation(Canvas c, float w, float h) {
             float top=h-66f;
-            paint(Color.argb(248,3,7,14),1);
-            c.drawRect(0,d(top),getWidth(),getHeight(),p);
-            line(c,0,top,w,top,shade(170,30,205,255),1.2f);
+            paint(Color.argb(250,2,7,14),1);c.drawRect(0,d(top),getWidth(),getHeight(),p);
+            line(c,0,top,w,top,Color.argb(145,65,205,240),.8f);
+            line(c,0,top+2,w,top+2,Color.argb(45,255,45,65),.6f);
             String[] labels={"HOME","RESEARCH","VISION","SECURITY","SETTINGS"};
             String[] glyphs={"⌂","◎","◉","⬡","⚙"};
             for(int i=0;i<labels.length;i++){
-                float itemW=w/labels.length;
-                float x=itemW*i+itemW*.5f;
-                boolean active=(i==0&&selected==0)||(i==3&&selected==5);
-                int col=active?Color.rgb(255,190,70):Color.rgb(125,170,195);
+                float itemW=w/labels.length,x=itemW*i+itemW*.5f;
+                boolean active=(i==0&&selected==0)||(i==1&&selected==1)
+                        ||(i==2&&selected==2)||(i==3&&(selected==3||selected==5))
+                        ||(i==4&&selected==4);
+                int col=active?Color.rgb(255,190,65):Color.rgb(105,150,174);
                 if(active){
-                    paint(Color.argb(35,255,180,55),1);
-                    c.drawRoundRect(new RectF(d(itemW*i+4),d(top+5),d(itemW*(i+1)-4),d(h-5)),d(10),d(10),p);
-                    paint(col,1.2f);p.setStyle(Paint.Style.STROKE);
-                    c.drawRoundRect(new RectF(d(itemW*i+4),d(top+5),d(itemW*(i+1)-4),d(h-5)),d(10),d(10),p);
+                    paint(Color.argb(28,30,185,235),1);p.setStyle(Paint.Style.FILL);
+                    c.drawRect(d(itemW*i+5),d(top+5),d(itemW*(i+1)-5),d(h-5),p);
+                    paint(Color.rgb(255,185,55),1.2f);p.setStyle(Paint.Style.STROKE);
+                    c.drawRect(d(itemW*i+5),d(top+5),d(itemW*(i+1)-5),d(h-5),p);
                     p.setStyle(Paint.Style.FILL);
+                    line(c,itemW*i+10,top+5,itemW*(i+1)-10,top+5,Color.rgb(255,185,55),2);
                 }
                 text(c,glyphs[i],x-6,top+27,16,col,true);
                 paint(col,1);p.setTextSize(d(6.1f));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
