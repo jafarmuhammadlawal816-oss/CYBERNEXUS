@@ -160,11 +160,16 @@ public final class NexusResearchService extends AccessibilityService {
         if (node == null) return false;
         CharSequence raw = node.getText();
         String label = raw == null ? "" : raw.toString().trim();
-        if (node.isClickable() && label.length() >= 28 && label.length() <= 180) {
+        if (label.length() >= 28 && label.length() <= 180) {
             String lower = label.toLowerCase(Locale.ROOT);
             if (!lower.contains("sponsored") && !lower.contains("advertisement")
                     && !lower.equals("people also ask") && !lower.equals("feedback")) {
-                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                AccessibilityNodeInfo candidate = node;
+                for (int depth = 0; depth < 4 && candidate != null; depth++) {
+                    if (candidate.isClickable()
+                            && candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                    candidate = candidate.getParent();
+                }
             }
         }
         for (int i = 0; i < node.getChildCount(); i++) {
