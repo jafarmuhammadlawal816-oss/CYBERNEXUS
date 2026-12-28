@@ -216,8 +216,9 @@ public final class NexusResearchService extends AccessibilityService {
     }
 
     private void retryCapture(String status) {
-        if (!active || captureRetries >= 10) {
-            if (active) showResearchNotification("Browser page is not exposing readable content. Waiting for another browser event.");
+        if (!active) return;
+        if (captureRetries >= 10) {
+            finishMission("The browser did not expose readable page content after repeated attempts. Try Chrome with the research page fully loaded.");
             return;
         }
         captureRetries++;
@@ -419,11 +420,16 @@ public final class NexusResearchService extends AccessibilityService {
         Intent stop = new Intent(this, NexusResearchService.class).setAction(ACTION_STOP);
         PendingIntent stopPending = PendingIntent.getService(this, 8802, stop,
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        Intent openApp = new Intent(this, MainActivity.class);
+        openApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPending = PendingIntent.getActivity(this, 8803, openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         Notification notification = builder.setSmallIcon(android.R.drawable.ic_menu_search)
                 .setContentTitle("NEXUS research active")
                 .setContentText(status)
+                .setContentIntent(openPending)
                 .setOngoing(true)
                 .addAction(android.R.drawable.ic_media_pause, "STOP RESEARCH", stopPending)
                 .build();
