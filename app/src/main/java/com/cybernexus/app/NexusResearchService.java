@@ -390,14 +390,27 @@ public final class NexusResearchService extends AccessibilityService {
             stopSelf();
             return;
         }
-        final JSONArray evidence = new JSONArray(pages);
-        final String prompt = "You are NEXUS CORE, producing an evidence-based cybersecurity research brief. "
+        // Keep the serialized request comfortably below the Worker 24 KB body limit.
+        // Accessibility can collect many long pages; select a bounded evidence set.
+        final JSONArray evidence = new JSONArray();
+        final int evidenceLimit = Math.min(6, pages.size());
+        for (int i = 0; i < evidenceLimit; i++) {
+            JSONObject source = pages.get(i);
+            JSONObject compact = new JSONObject();
+            compact.put("url", source.optString("url", "URL unavailable"));
+            String sourceText = source.optString("content", "");
+            compact.put("content", sourceText.substring(0, Math.min(1300, sourceText.length())));
+            evidence.put(compact);
+        }
+        final String prompt = "You are NEXUS CORE, producing an evidence-based research brief. "
                 + "Use ONLY the browser evidence below. Do not invent facts, dates, statistics, authors, or URLs. "
                 + "Separate observed source claims from your analysis. Cite every source with its exact URL. "
                 + "If a URL was not exposed, label it URL unavailable and do not invent one. "
                 + "Identify evidence limitations and conflicting claims. Give an executive summary, key findings, "
                 + "technical explanation, practical implications, conclusion, and numbered references. "
                 + "Research mission: " + mission + "\nCollection note: " + reason
+                + "\nPages collected: " + pages.size()
+                + "; source pages included in this bounded request: " + evidence.length()
                 + "\nBROWSER EVIDENCE JSON:\n" + evidence.toString();
         new Thread(() -> {
             HttpURLConnection connection = null;
