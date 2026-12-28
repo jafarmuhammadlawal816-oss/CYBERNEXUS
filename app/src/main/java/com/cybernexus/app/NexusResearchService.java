@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -64,6 +65,16 @@ public final class NexusResearchService extends AccessibilityService {
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();
+        // Some browser builds expose page content only through interactive window roots.
+        try {
+            android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+            if (info != null) {
+                info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                        | android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                        | android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+                setServiceInfo(info);
+            }
+        } catch (Exception ignored) { }
         SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
         if (prefs.getBoolean("research_active", false)) beginMission();
     }
@@ -118,9 +129,12 @@ public final class NexusResearchService extends AccessibilityService {
         if (!active || event == null || event.getPackageName() == null) return;
         String pkg = event.getPackageName().toString();
         if (!isSupportedBrowser(pkg)) return;
-        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                && event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                && event.getEventType() != AccessibilityEvent.TYPE_VIEW_SCROLLED) return;
+        int type = event.getEventType();
+        if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                && type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && type != AccessibilityEvent.TYPE_VIEW_SCROLLED
+                && type != AccessibilityEvent.TYPE_VIEW_CLICKED
+                && type != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
         handler.removeCallbacks(captureRunnable);
         handler.postDelayed(captureRunnable, 1800);
     }
@@ -133,7 +147,7 @@ public final class NexusResearchService extends AccessibilityService {
 
     private void capturePage() {
         if (!active) return;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
+        AccessibilityNodeInfo root = getBrowserRoot();
         if (root == null) {
             retryCapture("Waiting for the browser page to become accessible");
             return;
@@ -213,6 +227,32 @@ public final class NexusResearchService extends AccessibilityService {
             root.recycle();
         }
     
+    }
+
+    /**
+     * Chrome and some Android browser versions expose the active page in a
+     * different interactive window from the service's default active root.
+     * Check the available application windows before declaring the page unreadable.
+     */
+    private AccessibilityNodeInfo getBrowserRoot() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root != null && root.getChildCount() > 0) return root;
+        if (root != null) root.recycle();
+        try {
+            List<AccessibilityWindowInfo> windows = getWindows();
+            if (windows != null) {
+                for (AccessibilityWindowInfo window : windows) {
+                    if (window == null || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                    AccessibilityNodeInfo candidate = window.getRoot();
+                    if (candidate == null) continue;
+                    StringBuilder sample = new StringBuilder();
+                    appendVisibleText(candidate, sample, 0);
+                    if (sample.length() >= 80) return candidate;
+                    candidate.recycle();
+                }
+            }
+        } catch (Exception ignored) { }
+        return getRootInActiveWindow();
     }
 
     private void retryCapture(String status) {
