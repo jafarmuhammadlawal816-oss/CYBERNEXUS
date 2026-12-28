@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
         private boolean speechOutputActive = false;
         private boolean speechPaused = false;
         private boolean speechPlayerPrepared = false;
+        private int speechRequestId = 0;
         private MediaPlayer nexusVoicePlayer;
         private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1291,6 +1292,7 @@ public class MainActivity extends Activity {
             }
 
             final String speechText = reply.trim();
+            final int requestId = ++speechRequestId;
             speechOutputActive = true;
             speechPaused = false;
             speechPlayerPrepared = false;
@@ -1342,6 +1344,10 @@ public class MainActivity extends Activity {
 
                     final File readyFile = audioFile;
                     runOnUiThread(() -> {
+                        if (requestId != speechRequestId || !speechOutputActive) {
+                            if (readyFile.exists()) readyFile.delete();
+                            return;
+                        }
                         MediaPlayer player = new MediaPlayer();
                         nexusVoicePlayer = player;
                         try {
@@ -1404,6 +1410,7 @@ public class MainActivity extends Activity {
                     if (audioFile != null && audioFile.exists()) audioFile.delete();
                     android.util.Log.w("CYBERNEXUS", "NEXUS speech unavailable: " + ex.getMessage(), ex);
                     runOnUiThread(() -> {
+                        if (requestId != speechRequestId) return;
                         speechOutputActive = false;
                         aiStatus = "CONNECTED · VOICE UNAVAILABLE";
                         invalidate();
@@ -1428,6 +1435,7 @@ public class MainActivity extends Activity {
         }
 
         private void stopSpeechOutput() {
+            speechRequestId++;
             speechPaused = false;
             speechPlayerPrepared = false;
             MediaPlayer player = nexusVoicePlayer;
@@ -1752,7 +1760,6 @@ public class MainActivity extends Activity {
                 invalidate();
                 return;
             }
-            if (handleSpeechControl(phrase)) return;
             if (isStandbyPhrase(phrase)) {
                 voiceStandby = true;
                 updateVoiceStatus("STANDBY · SAY “HEY NEXUS” OR “WAKE UP NEXUS”");
@@ -1853,6 +1860,7 @@ public class MainActivity extends Activity {
             voiceSessionActive = false;
             voiceStandby = false;
             listeningNow = false;
+            speechRequestId++;
             speechOutputActive = false;
             speechPaused = false;
             speechPlayerPrepared = false;
