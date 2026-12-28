@@ -1075,7 +1075,7 @@ public class MainActivity extends Activity {
             transcript.setBackground(nexusSurface(Color.rgb(20,8,16),Color.rgb(82,25,43)));
             StringBuilder history=new StringBuilder();
             synchronized(aiMessages){for(JSONObject item:aiMessages){history.append(item.optString("role","").equals("user")?"YOU  ›  ":"NEXUS  ›  ").append(item.optString("content","")).append("\n\n");}}
-            transcript.setText(history.length()==0?"NEXUS CORE ONLINE\n\nYour secure conversation starts here, Sir.":history.toString().trim());
+            transcript.setText(history.length()==0?"NEXUS CORE ONLINE\n\nYour secure conversation starts here, Boss.":history.toString().trim());
             ScrollView scroll=new ScrollView(MainActivity.this);scroll.setFillViewport(true);chatScrollView=scroll;
             scroll.addView(transcript,new ScrollView.LayoutParams(-1,-2));
             LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,0,1f);
@@ -1496,7 +1496,7 @@ public class MainActivity extends Activity {
             layout.addView(nexusLabel("VOICE COMMAND SYSTEM  /  FOREGROUND SESSION",8,Color.rgb(255,90,115),true));
             voiceStatusView=nexusLabel("INITIALISING MICROPHONE LINK…",11,Color.WHITE,true);
             voiceStatusView.setGravity(Gravity.CENTER);voiceStatusView.setPadding(0,(int)d(15),0,(int)d(15));layout.addView(voiceStatusView,new LinearLayout.LayoutParams(-1,-2));
-            TextView commands=nexusLabel("SAY  “STAND BY, NEXUS”  TO PAUSE\nSAY  “WAKE UP, NEXUS”  TO RESUME",10,Color.rgb(190,155,166),true);
+            TextView commands=nexusLabel("SAY  “STAND BY, NEXUS”  TO PAUSE\nSAY  “HEY NEXUS” OR “WAKE UP, NEXUS”  TO RESUME",10,Color.rgb(190,155,166),true);
             commands.setGravity(Gravity.CENTER);commands.setPadding(0,(int)d(5),0,(int)d(15));layout.addView(commands);
             Button stop=new Button(MainActivity.this);stop.setText("DISCONNECT VOICE LINK");stop.setTextColor(Color.WHITE);stop.setAllCaps(false);
             stop.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
@@ -1571,15 +1571,53 @@ public class MainActivity extends Activity {
                     || phrase.contains("stand by nexus") || phrase.contains("nexus stand by")
                     || phrase.contains("nexus go on standby") || phrase.contains("enter standby mode")
                     || phrase.contains("take a break nexus") || phrase.contains("nexus go quiet")
-                    || phrase.contains("power down your voice nexus");
+                    || phrase.contains("power down your voice nexus") || phrase.equals("stand down nexus")
+                    || phrase.equals("go quiet nexus");
         }
 
         private boolean isWakePhrase(String phrase) {
             return phrase.equals("unmute") || phrase.equals("unmute nexus") || phrase.equals("nexus unmute")
-                    || phrase.contains("wake up nexus") || phrase.contains("nexus come back online")
-                    || phrase.contains("resume operations") || phrase.contains("are you there nexus")
-                    || phrase.contains("nexus report for duty") || phrase.contains("return to active mode")
-                    || phrase.equals("online nexus");
+                    || phrase.contains("wake up nexus") || phrase.contains("nexus wake up")
+                    || phrase.equals("hey nexus") || phrase.equals("hello nexus")
+                    || phrase.contains("nexus come back online") || phrase.contains("resume operations")
+                    || phrase.contains("are you there nexus") || phrase.contains("nexus report for duty")
+                    || phrase.contains("return to active mode") || phrase.equals("online nexus")
+                    || phrase.equals("nexus initialise") || phrase.equals("nexus initialize");
+        }
+
+        private void speakCommandReply(String message) {
+            aiReply = message;
+            aiStatus = "NEXUS CORE · READY";
+            invalidate();
+            showNexusMessage("NEXUS CORE", message, "ACKNOWLEDGED");
+            speakReply(message);
+        }
+
+        private void showStatusReport() {
+            refreshNetwork();
+            String report = "All available CYBERNEXUS modules are standing by, Boss. "
+                    + "Network: " + networkType + ". Internet validation: "
+                    + (internetValidated ? "passed" : "not confirmed") + ". "
+                    + "Cloud AI: " + ((aiEndpoint != null && !aiEndpoint.trim().isEmpty())
+                    ? "Worker URL configured" : "not configured") + ". "
+                    + "Voice session: " + (voiceSessionActive ? "active" : "inactive") + ". "
+                    + "Research accessibility: " + (NexusResearchService.isEnabled(MainActivity.this)
+                    ? "enabled" : "not enabled") + ". "
+                    + "Vision and RED TEAM are available when manually invoked. "
+                    + "No full-device malware scan or continuous threat monitoring is running.";
+            speakCommandReply(report);
+        }
+
+        private void runAvailableDiagnostics() {
+            refreshNetwork();
+            String report = "Diagnostic complete, Boss. Network transport: " + networkType
+                    + ". Internet validated: " + (internetValidated ? "yes" : "no")
+                    + ". Cloudflare Worker configured: "
+                    + ((aiEndpoint != null && !aiEndpoint.trim().isEmpty()) ? "yes" : "no")
+                    + ". Browser research accessibility: "
+                    + (NexusResearchService.isEnabled(MainActivity.this) ? "enabled" : "disabled")
+                    + ". These are basic app and connectivity checks, not a device malware or vulnerability scan.";
+            speakCommandReply(report);
         }
 
         private void startResearchMission(String mission) {
@@ -1664,46 +1702,97 @@ public class MainActivity extends Activity {
                 if (isWakePhrase(phrase)) {
                     voiceStandby = false;
                     updateVoiceStatus("ONLINE · READY FOR COMMANDS");
-                    speakReply("Online and ready, Sir. At your service.");
+                    speakReply("Online and ready, Boss. At your command.");
                 }
                 invalidate();
                 return;
             }
             if (isStandbyPhrase(phrase)) {
                 voiceStandby = true;
-                updateVoiceStatus("STANDBY · SAY “UNMUTE NEXUS”");
-                speakReply("Understood, Sir. Entering standby mode. I'll be waiting for your return.");
+                updateVoiceStatus("STANDBY · SAY “HEY NEXUS” OR “WAKE UP NEXUS”");
+                speakReply("Understood, Boss. Entering standby mode. Say hey NEXUS when you want me back.");
                 invalidate();
                 return;
             }
             String command = phrase;
-            if (command.startsWith("research ") || command.startsWith("do research on ") || command.startsWith("do a research ")
-                    || command.startsWith("search the web for ") || command.startsWith("investigate ")) {
-                startResearchMission(command);
-                return;
-            }
-            String[] wakePrefixes = {"hey nexus ", "okay nexus ", "ok nexus ", "nexus "};
+            String[] wakePrefixes = {"hey nexus ", "hello nexus ", "okay nexus ", "ok nexus ", "nexus "};
             for (String prefix : wakePrefixes) {
                 if (command.startsWith(prefix)) {
                     command = command.substring(prefix.length()).trim();
                     break;
                 }
             }
+            if (command.startsWith("research ") || command.startsWith("initiate research ")
+                    || command.startsWith("do research on ") || command.startsWith("do a research ")
+                    || command.startsWith("search the web for ") || command.startsWith("investigate ")) {
+                if (command.startsWith("initiate research ")) command = command.substring("initiate ".length()).trim();
+                startResearchMission(command);
+                return;
+            }
 
-            // Explicit voice intent opens the camera; the user remains in control of capture.
+            // JARVIS-inspired command aliases mapped only to capabilities that exist.
+            if (command.equals("initialise") || command.equals("initialize") || command.equals("wake up")
+                    || command.equals("are we online") || command.equals("are you online")
+                    || command.equals("system online")) {
+                speakCommandReply("NEXUS CORE is online, Boss. CYBERNEXUS is ready and awaiting your instructions.");
+                return;
+            }
+            if (command.equals("status report") || command.equals("report status")
+                    || command.equals("give me a status report") || command.equals("system status")) {
+                showStatusReport();
+                return;
+            }
+            if (command.equals("run diagnostics") || command.equals("run a diagnostic")
+                    || command.equals("run system diagnostics") || command.equals("check system")) {
+                runAvailableDiagnostics();
+                return;
+            }
+            if (command.equals("bring up the interface") || command.equals("bring up interface")
+                    || command.equals("show command centre") || command.equals("open command centre")) {
+                selected = 0;
+                speakCommandReply("Command centre interface is ready, Boss.");
+                return;
+            }
+            if (command.equals("scan the environment") || command.equals("look around")
+                    || command.equals("activate vision") || command.equals("open camera")) {
+                startVisionCapture();
+                return;
+            }
+            if (command.equals("analyse threat") || command.equals("analyze threat")
+                    || command.equals("threat analysis") || command.equals("analyse this threat")) {
+                selected = 3;
+                speakCommandReply("Threat intelligence console selected, Boss. Give me an indicator or security event to analyse.");
+                return;
+            }
+            if (command.equals("prepare briefing") || command.equals("give me a briefing")
+                    || command.equals("brief me")) {
+                sendAiMessage("Prepare a concise operational briefing covering the current cybersecurity context and clearly distinguish verified facts from assumptions.");
+                return;
+            }
+            if (command.equals("search database") || command.equals("search the database")
+                    || command.equals("cross reference results") || command.equals("cross reference the results")) {
+                sendAiMessage("Help me search and cross-reference the information available in our current conversation. Clearly state what evidence is available and what is missing.");
+                return;
+            }
+            if (command.equals("monitor the system") || command.equals("monitor system")
+                    || command.equals("notify me of anomalies")) {
+                runAvailableDiagnostics();
+                return;
+            }
+            if (command.equals("suit up") || command.equals("activate combat mode")
+                    || command.equals("power up the arc reactor") || command.equals("initiate flight systems")) {
+                speakCommandReply("Armour, flight and arc-reactor controls are cinematic commands only. CYBERNEXUS cannot control physical armour or weapons, Boss.");
+                return;
+            }
             if (command.equals("open red team") || command.equals("start red team")
                     || command.equals("penetration testing") || command.equals("run security assessment")) {
                 showRedTeamConsole();
                 return;
             }
-            if (command.equals("take a look at this")
-                    || command.equals("look at this")
-                    || command.equals("take a look")
-                    || command.equals("open vision")
-                    || command.equals("start vision")
-                    || command.equals("analyse what you see")
-                    || command.equals("analyze what you see")
-                    || command.equals("scan this with your camera")) {
+            if (command.equals("take a look at this") || command.equals("look at this")
+                    || command.equals("take a look") || command.equals("open vision")
+                    || command.equals("start vision") || command.equals("analyse what you see")
+                    || command.equals("analyze what you see") || command.equals("scan this with your camera")) {
                 startVisionCapture();
                 return;
             }
