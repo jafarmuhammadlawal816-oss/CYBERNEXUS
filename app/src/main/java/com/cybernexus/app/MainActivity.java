@@ -1568,6 +1568,11 @@ public class MainActivity extends Activity {
                     .putBoolean("research_active", true)
                     .putBoolean("research_report_pending", false)
                     .remove("research_pages").apply();
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 734);
+                return;
+            }
             if (!NexusResearchService.isEnabled(MainActivity.this)) {
                 new AlertDialog.Builder(MainActivity.this)
                         .setTitle("ENABLE NEXUS BROWSER CONTROL")
@@ -1733,6 +1738,15 @@ public class MainActivity extends Activity {
                 nexusView.resumeVoiceSessionAfterPermission();
             } else {
                 nexusView.updateVoiceStatus("MICROPHONE PERMISSION DENIED");
+            }
+        }
+        if (requestCode == 734 && nexusView != null) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                String mission = getSharedPreferences("nexus", MODE_PRIVATE).getString("research_mission", "");
+                nexusView.startResearchMission(mission);
+            } else {
+                nexusView.showNexusMessage("NOTIFICATION PERMISSION REQUIRED",
+                        "Allow notifications so the NEXUS research stop control remains available.", "CLOSE");
             }
         }
     }
