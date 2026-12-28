@@ -12,6 +12,9 @@ import android.speech.RecognizerIntent;
 import android.speech.RecognitionListener;
 import android.speech.SpeechRecognizer;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -49,6 +52,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.net.URI;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import javax.net.ssl.HttpsURLConnection;
 import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,7 +93,7 @@ public class MainActivity extends Activity {
         private MediaPlayer nexusVoicePlayer;
         private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY"};
+        private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY", "RED TEAM"};
         private int selected = 0;
         private long start = System.currentTimeMillis();
         private float density;
@@ -110,6 +117,8 @@ public class MainActivity extends Activity {
         private boolean aiBusy = false;
         private static final int VISION_REQUEST = 732;
         private boolean visionBusy = false;
+        private boolean redTeamBusy = false;
+        private String redTeamResult = "No authorized assessment has been run.";
 
         NexusView() {
             super(MainActivity.this);
@@ -217,7 +226,8 @@ public class MainActivity extends Activity {
             else if (selected == 1) drawAi(canvas, w, h);
             else if (selected == 2) drawNetwork(canvas, w, h);
             else if (selected == 3) drawThreat(canvas, w, h);
-            else drawAcademy(canvas, w, h);
+            else if (selected == 4) drawAcademy(canvas, w, h);
+            else drawRedTeam(canvas, w, h);
 
             drawNavigation(canvas, w, h);
             postInvalidateDelayed(500);
@@ -675,7 +685,7 @@ public class MainActivity extends Activity {
                 float x=itemW*i+itemW/2;
                 int col=i==selected?tone(255,55,78):tone(120,75,88);
                 if(i==selected){paint(shade(55,255,25,55),1);c.drawRoundRect(new RectF(d(itemW*i+5),d(top+7),d(itemW*(i+1)-5),d(h-5)),d(10),d(10),p);}
-                text(c,new String[]{"⌂","✧","⌁","◇","▤"}[i],x-5,top+27,15,col,true);
+                text(c,new String[]{"⌂","✧","⌁","◇","▤","⚔"}[i],x-5,top+27,15,col,true);
                 String label=tabs[i];float size=label.length()>8?5.5f:6.5f;
                 paint(col,1);p.setTextSize(d(size));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 c.drawText(label,d(x-p.measureText(label)/density/2),d(top+45),p);
