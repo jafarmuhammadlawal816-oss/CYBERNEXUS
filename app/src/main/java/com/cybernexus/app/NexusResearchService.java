@@ -50,6 +50,7 @@ public final class NexusResearchService extends AccessibilityService {
     private int capturedCount = 0;
     private int scrollSteps = 0;
     private int sourcePagesOpened = 0;
+    private int captureRetries = 0;
     private boolean scrollingArticle = false;
 
     public static boolean isEnabled(Context context) {
@@ -91,6 +92,7 @@ public final class NexusResearchService extends AccessibilityService {
         capturedCount = 0;
         scrollSteps = 0;
         sourcePagesOpened = 0;
+        captureRetries = 0;
         scrollingArticle = false;
         pages.clear();
         visited.clear();
@@ -132,13 +134,21 @@ public final class NexusResearchService extends AccessibilityService {
     private void capturePage() {
         if (!active) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
+        if (root == null) {
+            retryCapture("Waiting for the browser page to become accessible");
+            return;
+        }
         try {
             String pageUrl = findUrl(root);
             StringBuilder visible = new StringBuilder();
             appendVisibleText(root, visible, 0);
             String content = visible.toString().trim();
-            if (content.length() < 120 || isSensitivePage(pageUrl)) return;
+            if (isSensitivePage(pageUrl)) return;
+            if (content.length() < 120) {
+                retryCapture("Waiting for readable public page text");
+                return;
+            }
+            captureRetries = 0;
 
             String key = pageUrl.isEmpty()
                     ? content.substring(0, Math.min(160, content.length())) : pageUrl;
@@ -164,8 +174,13 @@ public final class NexusResearchService extends AccessibilityService {
                 }
             }
 
-            boolean searchPage = pageUrl.contains("google.") && pageUrl.contains("/search")
-                    || pageUrl.contains("bing.com/search");
+            String lowerContent = content.toLowerCase(Locale.ROOT);
+            boolean searchPage = (pageUrl.contains("google.") && pageUrl.contains("/search"))
+                    || pageUrl.contains("bing.com/search")
+                    || (!clickedFirstResult && (lowerContent.contains("search results")
+                        || lowerContent.contains("people also ask")
+                        || lowerContent.contains("web results")
+                        || lowerContent.contains("results for")));
             if (searchPage && !clickedFirstResult) {
                 clickedFirstResult = clickFirstOrganicResult(root);
                 if (clickedFirstResult) {
@@ -175,7 +190,8 @@ public final class NexusResearchService extends AccessibilityService {
                     showResearchNotification("Opening a public source and reading the article");
                     handler.postDelayed(captureRunnable, 2200);
                 } else {
-                    showResearchNotification("Search results ready — browser did not expose a clickable result");
+                    showResearchNotification("Search results detected; waiting for a readable result link");
+                    retryCapture("Waiting for a clickable search result");
                 }
             } else if (!searchPage && (!pageUrl.isEmpty() || scrollingArticle)) {
                 scrollingArticle = true;
@@ -197,6 +213,17 @@ public final class NexusResearchService extends AccessibilityService {
             root.recycle();
         }
     
+    }
+
+    private void retryCapture(String status) {
+        if (!active || captureRetries >= 10) {
+            if (active) showResearchNotification("Browser page is not exposing readable content. Waiting for another browser event.");
+            return;
+        }
+        captureRetries++;
+        showResearchNotification(status + " · retry " + captureRetries + "/10");
+        handler.removeCallbacks(captureRunnable);
+        handler.postDelayed(captureRunnable, 1800);
     }
 
     private boolean performScrollForward(AccessibilityNodeInfo node) {
@@ -369,7 +396,17 @@ public final class NexusResearchService extends AccessibilityService {
         getSharedPreferences("nexus", MODE_PRIVATE).edit()
                 .putString("research_report", report)
                 .putBoolean("research_report_pending", true)
-                .putBoolean("research_active", false).apply();
+                .putBoolean("research_active", false).commit();
+        // Return to CYBERNEXUS automatically so MainActivity can display and speak the report.
+        try {
+            Intent returnToApp = new Intent(this, MainActivity.class);
+            returnToApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(returnToApp);
+        } catch (Exception ignored) {
+            // The report remains saved; the notification's content action is a manual fallback.
+        }
     }
 
     private void showResearchNotification(String status) {
