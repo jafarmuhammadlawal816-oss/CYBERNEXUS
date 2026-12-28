@@ -162,14 +162,14 @@ public class MainActivity extends Activity {
             shape.lineTo(d(l),d(b-cut)); shape.lineTo(d(l),d(t+cut)); shape.close();
             paint(Color.rgb(3,9,17),1); p.setStyle(Paint.Style.FILL);
             p.setShader(new LinearGradient(d(l),d(t),d(r),d(b),
-                    new int[]{Color.rgb(13,27,42),fill,Color.rgb(3,8,15)},
+                    new int[]{Color.rgb(22,5,12),Color.rgb(7,9,16),Color.rgb(2,4,9)},
                     new float[]{0f,.48f,1f},Shader.TileMode.CLAMP));
             c.drawPath(shape,p); p.setShader(null);
-            paint(Color.argb(115,85,205,235),.7f); p.setStyle(Paint.Style.STROKE);
+            paint(Color.argb(165,255,35,55),.85f); p.setStyle(Paint.Style.STROKE);
             c.drawPath(shape,p); p.setStyle(Paint.Style.FILL);
-            line(c,l+cut+3,t+2,r-cut-3,t+2,Color.argb(75,160,225,245),.6f);
-            line(c,l+4,b-3,l+cut+13,b-3,Color.argb(120,255,55,75),1f);
-            line(c,r-cut-13,b-3,r-4,b-3,Color.argb(80,60,205,245),.7f);
+            line(c,l+cut+3,t+2,r-cut-3,t+2,Color.argb(90,255,90,105),.65f);
+            line(c,l+4,b-3,l+cut+13,b-3,Color.argb(145,255,35,55),1f);
+            line(c,r-cut-13,b-3,r-4,b-3,Color.argb(90,155,20,35),.7f);
         }
         private void line(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
             paint(color, width); p.setStyle(Paint.Style.STROKE);
@@ -249,11 +249,13 @@ public class MainActivity extends Activity {
         }
 
         private void drawHudPanel(Canvas c, float l, float t, float r, float b, int accent) {
-            panel(c, l, t, r, b, shade(238, 5, 12, 22));
-            paint(Color.argb(185, Color.red(accent), Color.green(accent), Color.blue(accent)), 1.15f);
+            // Signature CYBERNEXUS red-on-black panel treatment.
+            int hudRed=Color.rgb(255,35,55);
+            panel(c, l, t, r, b, Color.rgb(8,7,13));
+            paint(Color.argb(205,255,35,55), 1.15f);
             p.setStyle(Paint.Style.STROKE);
-            p.setShadowLayer(d(5), 0, 0, accent);
-            c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(13), d(13), p);
+            p.setShadowLayer(d(6), 0, 0, hudRed);
+            c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(4), d(4), p);
             p.setStyle(Paint.Style.FILL);
             p.clearShadowLayer();
         }
@@ -806,14 +808,14 @@ public class MainActivity extends Activity {
                 boolean active=(i==0&&selected==0)||(i==1&&selected==1)
                         ||(i==2&&selected==2)||(i==3&&(selected==3||selected==5))
                         ||(i==4&&selected==4);
-                int col=active?Color.rgb(255,190,65):Color.rgb(105,150,174);
+                int col=active?Color.rgb(255,45,60):Color.rgb(105,135,155);
                 if(active){
-                    paint(Color.argb(28,30,185,235),1);p.setStyle(Paint.Style.FILL);
+                    paint(Color.argb(42,255,25,45),1);p.setStyle(Paint.Style.FILL);
                     c.drawRect(d(itemW*i+5),d(top+5),d(itemW*(i+1)-5),d(h-5),p);
-                    paint(Color.rgb(255,185,55),1.2f);p.setStyle(Paint.Style.STROKE);
+                    paint(Color.rgb(255,45,60),1.2f);p.setStyle(Paint.Style.STROKE);
                     c.drawRect(d(itemW*i+5),d(top+5),d(itemW*(i+1)-5),d(h-5),p);
                     p.setStyle(Paint.Style.FILL);
-                    line(c,itemW*i+10,top+5,itemW*(i+1)-10,top+5,Color.rgb(255,185,55),2);
+                    line(c,itemW*i+10,top+5,itemW*(i+1)-10,top+5,Color.rgb(255,45,60),2);
                 }
                 text(c,glyphs[i],x-6,top+27,16,col,true);
                 paint(col,1);p.setTextSize(d(6.1f));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
