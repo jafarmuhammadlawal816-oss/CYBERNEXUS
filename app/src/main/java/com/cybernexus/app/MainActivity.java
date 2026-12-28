@@ -862,6 +862,87 @@ public class MainActivity extends Activity {
             }
         }
 
+        private void showRedTeamConsole() {
+            if (redTeamBusy) {
+                showNexusMessage("RED TEAM BUSY", "An assessment is already running. Wait for its report before starting another.", "CLOSE");
+                return;
+            }
+            LinearLayout shell = new LinearLayout(MainActivity.this);
+            shell.setOrientation(LinearLayout.VERTICAL);
+            int pad = (int)d(16);
+            shell.setPadding(pad,pad,pad,pad);
+            shell.setBackground(nexusSurface(Color.rgb(10,4,11),Color.rgb(150,22,48)));
+            shell.addView(nexusLabel("CYBERNEXUS  /  AUTHORIZED TESTING",9,Color.rgb(255,75,105),true));
+            TextView intro = nexusLabel("Select one assessment target. Active checks are limited to that single target.",11,Color.WHITE,false);
+            intro.setPadding(0,(int)d(8),0,(int)d(10));
+            shell.addView(intro);
+            RadioGroup modes = new RadioGroup(MainActivity.this);
+            modes.setOrientation(RadioGroup.VERTICAL);
+            String[] labels = {"Website security (HTTPS + response headers)","Network host (six fixed TCP ports)","Android app self-audit (CYBERNEXUS only)"};
+            for(int i=0;i<labels.length;i++){
+                RadioButton option = new RadioButton(MainActivity.this);
+                option.setId(4100+i); option.setText(labels[i]); option.setTextColor(Color.WHITE); option.setTextSize(12);
+                modes.addView(option);
+            }
+            modes.check(4100);
+            shell.addView(modes);
+            EditText target = new EditText(MainActivity.this);
+            target.setSingleLine(true); target.setTextColor(Color.WHITE); target.setHintTextColor(Color.rgb(145,105,120));
+            target.setHint("https://your-authorized-site.example");
+            target.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+            target.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            LinearLayout.LayoutParams targetLp = new LinearLayout.LayoutParams(-1,-2);
+            targetLp.topMargin=(int)d(8); shell.addView(target,targetLp);
+            CheckBox authorization = new CheckBox(MainActivity.this);
+            authorization.setTextColor(Color.WHITE); authorization.setTextSize(11);
+            authorization.setText("I own this target or have explicit permission to test it, and I approve the limited checks described above.");
+            authorization.setPadding(0,(int)d(8),0,(int)d(8)); shell.addView(authorization);
+            Button run = new Button(MainActivity.this);
+            run.setText("RUN AUTHORIZED ASSESSMENT"); run.setTextColor(Color.WHITE); run.setAllCaps(false);
+            run.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
+            shell.addView(run,new LinearLayout.LayoutParams(-1,(int)d(48)));
+            modes.setOnCheckedChangeListener((group,id)->{
+                boolean selfAudit=id==4102;
+                target.setVisibility(selfAudit?View.GONE:View.VISIBLE);
+                target.setHint(id==4101?"Single host / IP address (no URL or subnet)":"https://your-authorized-site.example");
+            });
+            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).create();
+            dialog.setView(shell,0,0,0,0);
+            run.setOnClickListener(v->{
+                int mode=modes.getCheckedRadioButtonId()-4100;
+                String value=target.getText().toString().trim();
+                if(!authorization.isChecked()){authorization.setError("Confirm authorization before testing.");return;}
+                if(mode!=2&&value.isEmpty()){target.setError("Enter the single authorized target.");return;}
+                dialog.dismiss(); runRedTeamAssessment(mode,value);
+            });
+            dialog.show();
+            if(dialog.getWindow()!=null){
+                dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),
+                        (int)(getResources().getDisplayMetrics().heightPixels*.78));
+            }
+        }
+
+        private void runRedTeamAssessment(int mode,String target) {
+            redTeamBusy=true; redTeamResult="Assessment in progress…"; invalidate();
+            AlertDialog progress=new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS RED TEAM")
+                    .setMessage("Running the approved, limited assessment…").setCancelable(false).create();
+            progress.show();
+            aiExecutor.execute(()->{
+                String report;
+                try { report=RedTeamEngine.run(MainActivity.this,mode,target); }
+                catch(Exception ex) {
+                    report="STATUS: NOT VERIFIED\nAssessment could not complete: "+(ex.getMessage()==null?"unexpected error":ex.getMessage());
+                }
+                final String completed=report;
+                runOnUiThread(()->{
+                    redTeamBusy=false; redTeamResult=completed; invalidate();
+                    if(progress.isShowing())progress.dismiss();
+                    showNexusMessage("NEXUS RED TEAM REPORT",completed,"CLOSE");
+                });
+            });
+        }
+
         private void showLesson(int index) {
             String[] titles={"Password security","Phishing awareness","Network basics","Device hardening"};
             String[] notes={
@@ -1494,6 +1575,11 @@ public class MainActivity extends Activity {
             }
 
             // Explicit voice intent opens the camera; the user remains in control of capture.
+            if (command.equals("open red team") || command.equals("start red team")
+                    || command.equals("penetration testing") || command.equals("run security assessment")) {
+                showRedTeamConsole();
+                return;
+            }
             if (command.equals("take a look at this")
                     || command.equals("look at this")
                     || command.equals("take a look")
@@ -1566,6 +1652,7 @@ public class MainActivity extends Activity {
                 if(selected==2 && y>380 && y<h-75){refreshNetwork();return true;}
                 if(selected==3 && y>190 && y<275){showThreatLookup();return true;}
                 if(selected==4 && y>125 && y<445){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
+                if(selected==5){showRedTeamConsole();return true;}
                 if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
                 if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
                 if(selected==1 && y>=444 && y<505){showVoiceControl();return true;}
