@@ -657,6 +657,26 @@ public class MainActivity extends Activity {
             text(c,"Providers require API credentials on Cloudflare.",18,407,6.5f,tone(165,105,120),false);
         }
 
+        private void drawRedTeam(Canvas c, float w, float h) {
+            text(c,"NEXUS RED TEAM",18,91,16,Color.WHITE,true);
+            text(c,"AUTHORIZED SECURITY ASSESSMENT ENGINE",18,110,7,tone(165,105,120),true);
+            panel(c,18,128,w-18,205,shade(225,13,3,9));
+            text(c,"CONTROLLED TESTING",31,151,8,tone(255,55,78),true);
+            text(c,"Single target · Explicit permission · No exploitation",31,170,7,Color.WHITE,false);
+            text(c,"WEB  /  NETWORK  /  ANDROID APP",31,188,7,tone(75,215,235),true);
+            panel(c,18,220,w-18,326,shade(225,13,3,9));
+            text(c,redTeamBusy?"ASSESSMENT RUNNING…":"LATEST ASSESSMENT",31,245,8,tone(255,55,78),true);
+            String[] rows=redTeamResult.split("\\n");
+            float y=266;
+            for(int i=0;i<rows.length && i<4;i++){
+                String row=rows[i].length()>48?rows[i].substring(0,45)+"...":rows[i];
+                text(c,row,31,y,6.5f,Color.WHITE,false); y+=15;
+            }
+            panel(c,18,345,w-18,395,shade(225,18,4,11));
+            text(c,"TAP TO CONFIGURE AN AUTHORIZED TEST",31,373,8,tone(255,75,105),true);
+            text(c,"No subnet sweeps, exploits or credential attacks.",31,387,6.5f,tone(185,175,185),false);
+        }
+
         private void drawAcademy(Canvas c, float w, float h) {
             text(c,"CYBER ACADEMY",18,91,16,Color.WHITE,true);
             text(c,"Choose a lesson to open its learning notes",18,110,8,tone(165,105,120),false);
