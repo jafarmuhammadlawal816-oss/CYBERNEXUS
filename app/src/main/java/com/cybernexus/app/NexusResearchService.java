@@ -48,6 +48,9 @@ public final class NexusResearchService extends AccessibilityService {
     private boolean clickedFirstResult = false;
     private boolean finishing = false;
     private int capturedCount = 0;
+    private int scrollSteps = 0;
+    private int sourcePagesOpened = 0;
+    private boolean scrollingArticle = false;
 
     public static boolean isEnabled(Context context) {
         ComponentName expected = new ComponentName(context, NexusResearchService.class);
@@ -86,6 +89,9 @@ public final class NexusResearchService extends AccessibilityService {
         finishing = false;
         clickedFirstResult = false;
         capturedCount = 0;
+        scrollSteps = 0;
+        sourcePagesOpened = 0;
+        scrollingArticle = false;
         pages.clear();
         visited.clear();
         showResearchNotification("Preparing live browser research");
@@ -126,29 +132,59 @@ public final class NexusResearchService extends AccessibilityService {
             StringBuilder visible = new StringBuilder();
             appendVisibleText(root, visible, 0);
             String content = visible.toString().trim();
-            if (content.length() < 120) return;
-            if (isSensitivePage(pageUrl)) return;
-            String key = pageUrl.isEmpty() ? content.substring(0, Math.min(160, content.length())) : pageUrl;
-            if (visited.add(key)) {
+            if (content.length() < 120 || isSensitivePage(pageUrl)) return;
+
+            String key = pageUrl.isEmpty()
+                    ? content.substring(0, Math.min(160, content.length())) : pageUrl;
+            JSONObject existing = null;
+            for (JSONObject item : pages) {
+                if (key.equals(item.optString("url"))) { existing = item; break; }
+            }
+            if (existing == null) {
                 JSONObject page = new JSONObject();
-                page.put("url", pageUrl.isEmpty() ? "URL not exposed by browser accessibility tree" : pageUrl);
+                page.put("url", pageUrl.isEmpty()
+                        ? "URL not exposed by browser accessibility tree" : pageUrl);
                 page.put("content", content.substring(0, Math.min(4500, content.length())));
                 page.put("capturedAt", System.currentTimeMillis());
                 pages.add(page);
                 capturedCount++;
-                showResearchNotification("Collected " + capturedCount + " public page(s)");
-            }
-            if (!clickedFirstResult && pageUrl.contains("google.") && pageUrl.contains("/search")) {
-                clickedFirstResult = clickFirstOrganicResult(root);
-                if (!clickedFirstResult) {
-                    // Keep collecting visible search-result snippets; the user may open a result.
-                    showResearchNotification("Search results collected — open a result to add its page");
+                existing = page;
+                showResearchNotification("Collected " + capturedCount + " source page(s)");
+            } else {
+                String old = existing.optString("content", "");
+                if (content.length() > old.length()) {
+                    existing.put("content", content.substring(0, Math.min(4500, content.length())));
+                    existing.put("lastScrolledAt", System.currentTimeMillis());
                 }
-            } else if (capturedCount >= 2 && !pageUrl.isEmpty()
-                    && !pageUrl.contains("google.") && !pageUrl.contains("bing.com")) {
-                handler.postDelayed(() -> {
-                    if (active) finishMission("Collected browser evidence from the live search and a source page.");
-                }, 5000);
+            }
+
+            boolean searchPage = pageUrl.contains("google.") && pageUrl.contains("/search")
+                    || pageUrl.contains("bing.com/search");
+            if (searchPage && !clickedFirstResult) {
+                clickedFirstResult = clickFirstOrganicResult(root);
+                if (clickedFirstResult) {
+                    sourcePagesOpened++;
+                    scrollingArticle = true;
+                    scrollSteps = 0;
+                    showResearchNotification("Opening a public source and reading the article");
+                    handler.postDelayed(captureRunnable, 2200);
+                } else {
+                    showResearchNotification("Search results ready — browser did not expose a clickable result");
+                }
+            } else if (!searchPage && !pageUrl.isEmpty()) {
+                scrollingArticle = true;
+                if (scrollSteps < 6) {
+                    boolean moved = root.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+                    scrollSteps++;
+                    showResearchNotification("Reading source " + sourcePagesOpened
+                            + " · scroll " + scrollSteps + "/6");
+                    if (moved) handler.postDelayed(captureRunnable, 1700);
+                    else handler.postDelayed(() -> {
+                        if (active) finishMission("Finished reading the accessible source page.");
+                    }, 900);
+                } else {
+                    finishMission("Finished collecting the accessible source page.");
+                }
             }
         } catch (Exception ignored) {
         } finally {
