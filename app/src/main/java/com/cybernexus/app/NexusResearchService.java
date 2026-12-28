@@ -397,10 +397,14 @@ public final class NexusResearchService extends AccessibilityService {
         for (int i = 0; i < evidenceLimit; i++) {
             JSONObject source = pages.get(i);
             JSONObject compact = new JSONObject();
-            compact.put("url", source.optString("url", "URL unavailable"));
             String sourceText = source.optString("content", "");
-            compact.put("content", sourceText.substring(0, Math.min(1300, sourceText.length())));
-            evidence.put(compact);
+            try {
+                compact.put("url", source.optString("url", "URL unavailable"));
+                compact.put("content", sourceText.substring(0, Math.min(1300, sourceText.length())));
+                evidence.put(compact);
+            } catch (org.json.JSONException ignored) {
+                // Skip a malformed evidence entry and continue with the remaining sources.
+            }
         }
         final String prompt = "You are NEXUS CORE, producing an evidence-based research brief. "
                 + "Use ONLY the browser evidence below. Do not invent facts, dates, statistics, authors, or URLs. "
