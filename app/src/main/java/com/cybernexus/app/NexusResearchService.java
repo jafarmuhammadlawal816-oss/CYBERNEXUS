@@ -132,7 +132,7 @@ public final class NexusResearchService extends AccessibilityService {
             if (visited.add(key)) {
                 JSONObject page = new JSONObject();
                 page.put("url", pageUrl.isEmpty() ? "URL not exposed by browser accessibility tree" : pageUrl);
-                page.put("content", content.substring(0, Math.min(9000, content.length())));
+                page.put("content", content.substring(0, Math.min(4500, content.length())));
                 page.put("capturedAt", System.currentTimeMillis());
                 pages.add(page);
                 capturedCount++;
@@ -144,9 +144,10 @@ public final class NexusResearchService extends AccessibilityService {
                     // Keep collecting visible search-result snippets; the user may open a result.
                     showResearchNotification("Search results collected — open a result to add its page");
                 }
-            } else if (clickedFirstResult && capturedCount >= 2) {
+            } else if (capturedCount >= 2 && !pageUrl.isEmpty()
+                    && !pageUrl.contains("google.") && !pageUrl.contains("bing.com")) {
                 handler.postDelayed(() -> {
-                    if (active) finishMission("Collected browser evidence from the live search and source page.");
+                    if (active) finishMission("Collected browser evidence from the live search and a source page.");
                 }, 5000);
             }
         } catch (Exception ignored) {
