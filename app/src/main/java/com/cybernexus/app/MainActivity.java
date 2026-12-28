@@ -1618,7 +1618,7 @@ public class MainActivity extends Activity {
                 return;
             }
             String command = phrase;
-            if (command.startsWith("research ") || command.startsWith("do research on ")
+            if (command.startsWith("research ") || command.startsWith("do research on ") || command.startsWith("do a research ")
                     || command.startsWith("search the web for ") || command.startsWith("investigate ")) {
                 startResearchMission(command);
                 return;
@@ -1745,7 +1745,7 @@ public class MainActivity extends Activity {
                 String report = prefs.getString("research_report", "NEXUS completed the research mission but no report was returned.");
                 prefs.edit().putBoolean("research_report_pending", false).apply();
                 nexusView.showNexusMessage("NEXUS LIVE RESEARCH REPORT", report, "CLOSE");
-                nexusView.speakReply(report);
+                nexusView.speakReply(report.length() > 1800 ? report.substring(0, 1800) + " The full research report is displayed on screen." : report);
             }
         }
     }
