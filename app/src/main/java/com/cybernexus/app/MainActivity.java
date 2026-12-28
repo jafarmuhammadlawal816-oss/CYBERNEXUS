@@ -1797,7 +1797,7 @@ public class MainActivity extends Activity {
         if (requestCode == 734 && nexusView != null) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 String mission = getSharedPreferences("nexus", MODE_PRIVATE).getString("research_mission", "");
-                nexusView.startResearchMission(mission);
+                nexusView.launchResearchMission(mission, true);
             } else {
                 nexusView.showNexusMessage("NOTIFICATION PERMISSION REQUIRED",
                         "Allow notifications so the NEXUS research stop control remains available.", "CLOSE");
