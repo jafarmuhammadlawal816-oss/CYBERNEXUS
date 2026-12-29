@@ -2428,11 +2428,10 @@ public class MainActivity extends Activity {
                 String parsedTime = spokenTime == null ? "" : spokenTime.trim().toLowerCase(Locale.ROOT)
                         .replaceAll("\\b(o'clock|oclock)\\b", "")
                         .replaceAll("\\s+", " ").trim();
-                parsedTime = parsedTime.replaceAll("\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b", m -> {
-                    String[] words = {"one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"};
-                    for (int i = 0; i < words.length; i++) if (words[i].equals(m.group())) return String.valueOf(i + 1);
-                    return m.group();
-                });
+                String[] spokenNumbers = {"one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"};
+                for (int i = 0; i < spokenNumbers.length; i++) {
+                    parsedTime = parsedTime.replaceAll("\\b" + spokenNumbers[i] + "\\b", String.valueOf(i + 1));
+                }
                 java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
                         "^(\\d{1,2})(?::(\\d{2})|\\s+(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
                         java.util.regex.Pattern.CASE_INSENSITIVE).matcher(parsedTime);
