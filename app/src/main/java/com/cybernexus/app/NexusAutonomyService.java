@@ -24,18 +24,32 @@ public final class NexusAutonomyService extends AccessibilityService {
         return activeInstance != null;
     }
 
-    public static boolean performUserAction(String action, String value) {
+    public static boolean performUserAction(android.content.Context context, String action, String value) {
+        if (context == null || action == null) return false;
         NexusAutonomyService service = activeInstance;
-        if (service == null) return false;
-        if (action == null) { service.recordError("The requested Android action was empty."); return false; }
-        service.getSharedPreferences("nexus", MODE_PRIVATE).edit().remove("autonomy_last_error").apply();
-        if (ACTION_SCROLL.equals(action)) return service.scroll(value);
-        if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
-        if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
-        if (ACTION_OPEN_FIRST_VIDEO.equals(action)) return service.openFirstVideoResult();
-        if (ACTION_FIND_SEARCH_FIELD.equals(action)) return service.focusSearchField();
-        if (ACTION_BACK.equals(action)) return service.performGlobalAction(GLOBAL_ACTION_BACK);
-        return false;
+        if (service != null) {
+            service.getSharedPreferences("nexus", MODE_PRIVATE).edit().remove("autonomy_last_error").apply();
+            if (ACTION_SCROLL.equals(action)) return service.scroll(value);
+            if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
+            if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
+            if (ACTION_OPEN_FIRST_VIDEO.equals(action)) return service.openFirstVideoResult();
+            if (ACTION_FIND_SEARCH_FIELD.equals(action)) return service.focusSearchField();
+            if (ACTION_BACK.equals(action)) return service.performGlobalAction(GLOBAL_ACTION_BACK);
+            return false;
+        }
+        // Accessibility may be system-bound before the app's static reference is
+        // restored. Deliver the command through Android's Service start contract.
+        try {
+            Intent command = new Intent(context, NexusAutonomyService.class);
+            command.setAction(action);
+            command.putExtra(EXTRA_VALUE, value);
+            context.startService(command);
+            return true;
+        } catch (Exception ex) {
+            context.getSharedPreferences("nexus", MODE_PRIVATE).edit()
+                    .putString("autonomy_last_error", "Android could not deliver the screen command to NEXUS Accessibility: " + ex.getMessage()).apply();
+            return false;
+        }
     }
 
     @Override protected void onServiceConnected() {
