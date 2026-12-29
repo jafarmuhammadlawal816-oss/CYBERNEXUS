@@ -2181,13 +2181,19 @@ public class MainActivity extends Activity {
                         ? command.substring(6).trim() : command.substring(5).trim();
                 if (!contact.isEmpty()) { findAndCallContact(contact); return; }
             }
-            if (command.startsWith("set an alarm for ") || command.startsWith("set alarm for ")
-                    || command.startsWith("wake me up at ")) {
-                String alarmTime = command.startsWith("set an alarm for ")
-                        ? command.substring("set an alarm for ".length()).trim()
-                        : command.startsWith("set alarm for ")
-                        ? command.substring("set alarm for ".length()).trim()
-                        : command.substring("wake me up at ".length()).trim();
+            String alarmTime = null;
+            String[] alarmPrefixes = {
+                    "set an alarm for ", "set alarm for ", "set an alarm at ",
+                    "set alarm at ", "set alarm ", "alarm for ", "alarm at ",
+                    "wake me up at ", "wake me at "
+            };
+            for (String prefix : alarmPrefixes) {
+                if (command.startsWith(prefix)) {
+                    alarmTime = command.substring(prefix.length()).trim();
+                    break;
+                }
+            }
+            if (alarmTime != null) {
                 setAlarmFromVoice(alarmTime);
                 return;
             }
@@ -2419,15 +2425,24 @@ public class MainActivity extends Activity {
 
         private void setAlarmFromVoice(String spokenTime) {
             try {
+                String parsedTime = spokenTime == null ? "" : spokenTime.trim().toLowerCase(Locale.ROOT)
+                        .replaceAll("\\b(o'clock|oclock)\\b", "")
+                        .replaceAll("\\s+", " ").trim();
+                parsedTime = parsedTime.replaceAll("\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b", m -> {
+                    String[] words = {"one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"};
+                    for (int i = 0; i < words.length; i++) if (words[i].equals(m.group())) return String.valueOf(i + 1);
+                    return m.group();
+                });
                 java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
-                        "^(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
-                        java.util.regex.Pattern.CASE_INSENSITIVE).matcher(spokenTime.trim());
+                        "^(\\d{1,2})(?::(\\d{2})|\\s+(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
+                        java.util.regex.Pattern.CASE_INSENSITIVE).matcher(parsedTime);
                 if (!matcher.matches()) {
                     speakCommandReply("Please say a time like set alarm for 7:30 AM, Boss.");
                     return;
                 }
                 int hour = Integer.parseInt(matcher.group(1));
-                int minute = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2));
+                int minute = matcher.group(2) != null ? Integer.parseInt(matcher.group(2))
+                        : matcher.group(3) != null ? Integer.parseInt(matcher.group(3)) : 0;
                 String meridiem = matcher.group(3);
                 if (minute > 59 || (meridiem != null && (hour < 1 || hour > 12))
                         || (meridiem == null && (hour < 0 || hour > 23))) {
