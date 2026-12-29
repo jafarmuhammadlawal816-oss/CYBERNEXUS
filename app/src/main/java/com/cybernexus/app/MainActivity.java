@@ -1375,6 +1375,7 @@ public class MainActivity extends Activity {
             if (screenVirtualDisplay != null) { screenVirtualDisplay.release(); screenVirtualDisplay = null; }
             if (screenImageReader != null) { screenImageReader.close(); screenImageReader = null; }
             if (screenProjection != null) { screenProjection.stop(); screenProjection = null; }
+            stopService(new Intent(MainActivity.this, NexusScreenCaptureService.class));
         }
 
         private void analyseVisionBitmap(Bitmap original, String question) {
@@ -2653,7 +2654,14 @@ public class MainActivity extends Activity {
         }
         if (requestCode == SCREEN_CAPTURE_REQUEST && nexusView != null) {
             if (resultCode == RESULT_OK && data != null) {
-                nexusView.captureApprovedScreen(resultCode, data);
+                try {
+                    NexusScreenCaptureService.startWhenReady(MainActivity.this,
+                            () -> nexusView.captureApprovedScreen(resultCode, data));
+                } catch (Exception ex) {
+                    nexusView.showNexusMessage("SCREEN CAPTURE SERVICE FAILED",
+                            ex.getMessage() == null ? "Android could not start the required screen-capture foreground service." : ex.getMessage(),
+                            "CLOSE");
+                }
             } else {
                 nexusView.showNexusMessage("SCREEN SHARING NOT STARTED",
                         "Boss, Android screen capture was not approved. NEXUS did not capture anything.", "CLOSE");
