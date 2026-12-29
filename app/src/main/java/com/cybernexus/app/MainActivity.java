@@ -1939,6 +1939,18 @@ public class MainActivity extends Activity {
                 return;
             }
 
+            // Route simple app-launch commands to Android instead of sending them to Groq chat.
+            String appTarget = null;
+            if (command.startsWith("open ")) appTarget = command.substring(5).trim();
+            else if (command.startsWith("launch ")) appTarget = command.substring(7).trim();
+            else if (command.startsWith("start app ")) appTarget = command.substring(10).trim();
+            if (appTarget != null && !appTarget.isEmpty()) {
+                if (launchInstalledApp(appTarget)) return;
+                speakCommandReply("I couldn't find an installed app named " + appTarget
+                        + ", Boss. Check the app name and try again.");
+                return;
+            }
+
             // JARVIS-inspired command aliases mapped only to capabilities that exist.
             if (command.equals("initialise") || command.equals("initialize") || command.equals("wake up")
                     || command.equals("are we online") || command.equals("are you online")
@@ -2006,6 +2018,36 @@ public class MainActivity extends Activity {
                 return;
             }
             if (!command.isEmpty()) sendAiMessage(command);
+        }
+
+        private boolean launchInstalledApp(String requestedName) {
+            String wanted = normaliseVoice(requestedName);
+            if (wanted.isEmpty()) return false;
+            try {
+                Intent launcherQuery = new Intent(Intent.ACTION_MAIN);
+                launcherQuery.addCategory(Intent.CATEGORY_LAUNCHER);
+                List<android.content.pm.ResolveInfo> apps =
+                        getPackageManager().queryIntentActivities(launcherQuery, 0);
+                for (android.content.pm.ResolveInfo app : apps) {
+                    if (app.activityInfo == null) continue;
+                    CharSequence labelValue = app.loadLabel(getPackageManager());
+                    String label = normaliseVoice(labelValue == null ? "" : labelValue.toString());
+                    String packageName = app.activityInfo.packageName;
+                    String packageAlias = normaliseVoice(packageName.substring(
+                            packageName.lastIndexOf('.') + 1).replace('_', ' '));
+                    if (label.equals(wanted) || packageAlias.equals(wanted)) {
+                        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                        if (launch == null) continue;
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(launch);
+                        updateVoiceStatus("LAUNCHING " + label.toUpperCase(Locale.ROOT));
+                        return true;
+                    }
+                }
+            } catch (Exception ex) {
+                updateVoiceStatus("APP LAUNCH FAILED · " + ex.getMessage());
+            }
+            return false;
         }
 
         private void updateVoiceStatus(String message) {
