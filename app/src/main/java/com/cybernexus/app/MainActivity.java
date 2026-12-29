@@ -27,6 +27,7 @@ import java.io.ByteArrayOutputStream;
 import android.os.Bundle;
 import android.graphics.Canvas;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.graphics.Color;
@@ -97,6 +98,7 @@ public class MainActivity extends Activity {
         private MediaPlayer nexusVoicePlayer;
         private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Bitmap homeHudArtwork;
         private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY", "RED TEAM"};
         private int selected = 0;
         private long start = System.currentTimeMillis();
@@ -128,6 +130,7 @@ public class MainActivity extends Activity {
             super(MainActivity.this);
             density = getResources().getDisplayMetrics().density;
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            homeHudArtwork = BitmapFactory.decodeResource(getResources(), R.drawable.nexus_home_hud);
             aiEndpoint = getSharedPreferences("nexus", MODE_PRIVATE).getString("worker_url", "");
             refreshNetwork();
         }
@@ -256,7 +259,7 @@ public class MainActivity extends Activity {
                 line(canvas, 16, 57, w - 16, 57, shade(90, 255, 35, 65), .9f);
             }
 
-            if (selected == 0) drawCommand(canvas, w, h, pulse, now);
+            if (selected == 0) drawHomeArtwork(canvas, w, h, now);
             else if (selected == 1) drawAi(canvas, w, h);
             else if (selected == 2) drawNetwork(canvas, w, h);
             else if (selected == 3) drawThreat(canvas, w, h);
@@ -277,6 +280,33 @@ public class MainActivity extends Activity {
             c.drawRoundRect(new RectF(d(l), d(t), d(r), d(b)), d(4), d(4), p);
             p.setStyle(Paint.Style.FILL);
             p.clearShadowLayer();
+        }
+
+        private void drawHomeArtwork(Canvas c, float w, float h, long now) {
+            // Use the approved original HUD artwork as the actual home-screen composition.
+            // The rest of the app remains native, interactive Android UI.
+            float contentHeight=h-66f;
+            if(homeHudArtwork!=null){
+                paint(Color.WHITE,1);
+                p.setFilterBitmap(true);
+                c.drawBitmap(homeHudArtwork,null,
+                        new RectF(0,0,getWidth(),d(contentHeight)),p);
+                p.setFilterBitmap(false);
+            }
+            // Restrained live telemetry: a rotating reactor sweep and microphone pulse.
+            float reactorY=contentHeight*.605f;
+            float reactorR=w*.115f;
+            paint(Color.argb(75,75,225,255),1f);
+            p.setStyle(Paint.Style.STROKE);
+            c.drawArc(new RectF(d(w*.5f-reactorR),d(reactorY-reactorR),
+                    d(w*.5f+reactorR),d(reactorY+reactorR)),
+                    (now-start)/18f%360f,52,false,p);
+            paint(Color.argb(110,255,35,55),1.4f);
+            float micY=contentHeight*.785f, micR=w*.075f;
+            c.drawArc(new RectF(d(w*.5f-micR),d(micY-micR),
+                    d(w*.5f+micR),d(micY+micR)),
+                    -((now-start)/22f%360f),68,false,p);
+            p.setStyle(Paint.Style.FILL);
         }
 
         private void drawCommand(Canvas c, float w, float h, float pulse, long now) {
@@ -2047,32 +2077,19 @@ public class MainActivity extends Activity {
                     invalidate();return true;
                 }
                 if(selected==0){
-                    float voiceTop=navTop-190f;
-                    float bottomTop=navTop-111f;
-                    if(y>=bottomTop && y<navTop-8f){
-                        if(x>w*.34f && x<w*.66f){
-                            showVoiceControl();
-                        } else {
-                            showVoiceControl();
-                        }
-                        invalidate();return true;
-                    }
-                    if(y>=voiceTop && y<voiceTop+62f){
+                    float contentHeight=navTop;
+                    // The sketch's single central microphone is the primary home action.
+                    if(x>w*.36f && x<w*.64f && y>contentHeight*.70f && y<contentHeight*.88f){
                         showVoiceControl();invalidate();return true;
                     }
-                    if(y>=210f && y<329f){
-                        if(x<w*.25f){selected=3;showThreatLookup();}
-                        else if(x>w*.75f){refreshNetwork();}
-                        else {startVisionCapture();}
-                        invalidate();return true;
+                    // Tap the CYBERNEXUS wordmark to open AI; other artwork stays uncluttered.
+                    if(x<w*.42f && y>contentHeight*.20f && y<contentHeight*.34f){
+                        selected=1;showAiChatInput();invalidate();return true;
                     }
-                    if(y>=111f && y<171f){
-                        if(x<w*.38f){selected=1;showAiChatInput();}
-                        else {showNexusMessage("CYBERNEXUS CREATOR","Created by Jafar Muhammad Lawal.","CLOSE");}
-                        invalidate();return true;
+                    // Preserve quick access to the camera from the central armour area.
+                    if(y>contentHeight*.38f && y<contentHeight*.70f){
+                        startVisionCapture();return true;
                     }
-                    if(y>=66f && y<100f){showStatusReport();return true;}
-                    if(y>=175f && y<500f){startVisionCapture();return true;}
                     return true;
                 }
                 if(selected==2){refreshNetwork();return true;}
