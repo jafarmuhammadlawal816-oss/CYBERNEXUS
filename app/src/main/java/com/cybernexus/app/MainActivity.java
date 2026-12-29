@@ -2446,10 +2446,17 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < spokenNumbers.length; i++) {
                     parsedTime = parsedTime.replaceAll("\\b" + spokenNumbers[i] + "\\b", String.valueOf(i + 1));
                 }
-                parsedTime = parsedTime.replaceAll("\\s*[:.]\\s*", ":")
+                // Android speech recognition may split AM/PM into two tokens
+                // ("a m") and may omit a leading zero in spoken minutes ("7 5 AM").
+                parsedTime = parsedTime.replaceAll("\\b([ap])\\s+m\\b", "$1m")
+                        .replaceAll("\\bin the morning\\b", " am")
+                        .replaceAll("\\bin the afternoon\\b", " pm")
+                        .replaceAll("\\bin the evening\\b", " pm")
+                        .replaceAll("\\bat night\\b", " pm")
+                        .replaceAll("\\s*[:.]\\s*", ":")
                         .replaceAll("\\s+", " ").trim();
                 java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
-                        "^(\\d{1,2})(?::(\\d{1,2})|\\s+(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
+                        "^(\\d{1,2})(?::(\\d{1,2})|\\s+(\\d{1,2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
                         java.util.regex.Pattern.CASE_INSENSITIVE).matcher(parsedTime);
                 if (!matcher.matches()) {
                     speakCommandReply("I couldn't recognise that alarm time. Try 7:30 AM or say seven thirty AM, Boss.");
