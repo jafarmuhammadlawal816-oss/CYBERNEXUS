@@ -1955,7 +1955,17 @@ public class MainActivity extends Activity {
             if (command.startsWith("call ") || command.startsWith("phone ")) {
                 String contact = command.startsWith("call ")
                         ? command.substring(5).trim() : command.substring(6).trim();
-                if (!contact.isEmpty()) { startContactCallPicker(contact); return; }
+                if (!contact.isEmpty()) { findAndCallContact(contact); return; }
+            }
+            if (command.startsWith("set an alarm for ") || command.startsWith("set alarm for ")
+                    || command.startsWith("wake me up at ")) {
+                String alarmTime = command.startsWith("set an alarm for ")
+                        ? command.substring("set an alarm for ".length()).trim()
+                        : command.startsWith("set alarm for ")
+                        ? command.substring("set alarm for ".length()).trim()
+                        : command.substring("wake me up at ".length()).trim();
+                setAlarmFromVoice(alarmTime);
+                return;
             }
 
             // Route simple app-launch commands to Android instead of sending them to Groq chat.
@@ -2059,60 +2069,123 @@ public class MainActivity extends Activity {
             }
         }
 
-        private void startContactCallPicker(String requestedContact) {
-            try {
-                Intent pick = new Intent(Intent.ACTION_PICK,
-                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
-                MainActivity.this.startActivityForResult(pick, 733);
-                speakCommandReply("Please select " + requestedContact
-                        + " from your contacts. I'll show the number for your approval before opening the dialer.");
-            } catch (Exception ex) {
-                speakCommandReply("I couldn't open the contacts picker, Boss. " + ex.getMessage());
-            }
-        }
+        private String pendingCallNumber = "";
 
-        void handlePickedPhone(Intent data) {
-            if (data == null || data.getData() == null) {
-                showNexusMessage("CONTACT NOT SELECTED", "No contact number was selected.", "CLOSE");
+        private void findAndCallContact(String requestedContact) {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                pendingContactName = requestedContact;
+                requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 735);
+                speakCommandReply("Boss, allow contacts access once so I can find that person automatically.");
                 return;
             }
             Cursor cursor = null;
             try {
-                cursor = getContentResolver().query(data.getData(),
-                        new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
-                                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME},
-                        null, null, null);
-                if (cursor == null || !cursor.moveToFirst()) {
-                    showNexusMessage("PHONE NUMBER UNAVAILABLE",
-                            "Android did not return a readable number for that contact.", "CLOSE");
-                    return;
+                String[] projection = {
+                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                };
+                cursor = getContentResolver().query(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        projection, null, null, null);
+                ArrayList<String> numbers = new ArrayList<>();
+                ArrayList<String> names = new ArrayList<>();
+                String wanted = normaliseVoice(requestedContact);
+                if (cursor != null) {
+                    while (cursor.moveToNext()) {
+                        String name = cursor.getString(1);
+                        String number = cursor.getString(0);
+                        if (name != null && number != null
+                                && normaliseVoice(name).equals(wanted) && !numbers.contains(number)) {
+                            names.add(name);
+                            numbers.add(number);
+                        }
+                    }
                 }
-                String number = cursor.getString(0);
-                String name = cursor.getString(1);
-                if (number == null || number.trim().isEmpty()) {
-                    showNexusMessage("PHONE NUMBER UNAVAILABLE",
-                            "The selected contact has no phone number.", "CLOSE");
-                    return;
+                if (numbers.isEmpty()) {
+                    speakCommandReply("I couldn't find an exact contact match for " + requestedContact
+                            + ", Boss. Please check the saved contact name.");
+                } else if (numbers.size() == 1) {
+                    requestAndPlaceCall(numbers.get(0), names.get(0));
+                } else {
+                    final String[] options = new String[numbers.size()];
+                    for (int i = 0; i < options.length; i++) {
+                        options[i] = names.get(i) + " · " + numbers.get(i);
+                    }
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("WHICH NUMBER?")
+                            .setItems(options, (dialog, which) ->
+                                    requestAndPlaceCall(numbers.get(which), names.get(which)))
+                            .setNegativeButton("CANCEL", null).show();
                 }
-                final String dialNumber = number;
-                new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("CONFIRM CALL")
-                        .setMessage("Open the dialer for " + (name == null ? "this contact" : name)
-                                + " at " + dialNumber + "? NEXUS will not place the call automatically.")
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("OPEN DIALER", (dialog, which) -> {
-                            try {
-                                startActivity(new Intent(Intent.ACTION_DIAL,
-                                        android.net.Uri.fromParts("tel", dialNumber, null)));
-                            } catch (Exception ex) {
-                                showNexusMessage("DIALER ERROR", ex.getMessage(), "CLOSE");
-                            }
-                        }).show();
             } catch (Exception ex) {
-                showNexusMessage("CONTACT ERROR", "Unable to read the selected phone number: "
-                        + ex.getMessage(), "CLOSE");
+                speakCommandReply("I couldn't read your contacts, Boss. " + ex.getMessage());
             } finally {
                 if (cursor != null) cursor.close();
+            }
+        }
+
+        private String pendingContactName = "";
+
+        private void requestAndPlaceCall(String number, String contactName) {
+            pendingCallNumber = number;
+            if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, 736);
+                speakCommandReply("Boss, allow phone permission once. Then I'll place the call to "
+                        + contactName + ".");
+                return;
+            }
+            placeCallNow(number, contactName);
+        }
+
+        private void placeCallNow(String number, String contactName) {
+            try {
+                Intent call = new Intent(Intent.ACTION_CALL,
+                        android.net.Uri.fromParts("tel", number, null));
+                startActivity(call);
+                updateVoiceStatus("CALLING · " + contactName.toUpperCase(Locale.ROOT));
+            } catch (SecurityException ex) {
+                speakCommandReply("Android denied the call permission, Boss. Please check the phone permission.");
+            } catch (Exception ex) {
+                speakCommandReply("I couldn't place that call, Boss. " + ex.getMessage());
+            }
+        }
+
+        private void setAlarmFromVoice(String spokenTime) {
+            try {
+                java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
+                        "^(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
+                        java.util.regex.Pattern.CASE_INSENSITIVE).matcher(spokenTime.trim());
+                if (!matcher.matches()) {
+                    speakCommandReply("Please say a time like set alarm for 7:30 AM, Boss.");
+                    return;
+                }
+                int hour = Integer.parseInt(matcher.group(1));
+                int minute = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2));
+                String meridiem = matcher.group(3);
+                if (minute > 59 || hour < 1 || hour > 12) {
+                    speakCommandReply("That alarm time is invalid, Boss. Please try again.");
+                    return;
+                }
+                if (meridiem != null) {
+                    boolean pm = meridiem.toLowerCase(Locale.ROOT).startsWith("p");
+                    hour = (hour % 12) + (pm ? 12 : 0);
+                } else if (hour > 23) {
+                    speakCommandReply("That alarm hour is invalid, Boss.");
+                    return;
+                }
+                Intent alarm = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM);
+                alarm.putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour);
+                alarm.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute);
+                alarm.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "NEXUS · CYBERNEXUS");
+                alarm.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+                if (alarm.resolveActivity(getPackageManager()) != null) {
+                    startActivity(alarm);
+                    speakCommandReply("Alarm request sent for " + spokenTime + ", Boss.");
+                } else {
+                    speakCommandReply("No compatible alarm app was found on this device, Boss.");
+                }
+            } catch (Exception ex) {
+                speakCommandReply("I couldn't set that alarm, Boss. " + ex.getMessage());
             }
         }
 
