@@ -1369,6 +1369,16 @@ public class MainActivity extends Activity {
         }
 
         private void sendAiMessage(String message) {
+            String nativeCommand = normaliseVoice(message);
+            if (nativeCommand.startsWith("nexus call ") || nativeCommand.startsWith("call ")
+                    || nativeCommand.startsWith("phone ") || nativeCommand.startsWith("dial ")
+                    || nativeCommand.startsWith("nexus set an alarm for ")
+                    || nativeCommand.startsWith("set an alarm for ")
+                    || nativeCommand.startsWith("set alarm for ")
+                    || nativeCommand.startsWith("wake me up at ")) {
+                processVoiceCommand(message);
+                return;
+            }
             String researchIntent = message == null ? "" : message.trim().toLowerCase(Locale.ROOT);
             if (researchIntent.startsWith("nexus research ") || researchIntent.startsWith("research ")
                     || researchIntent.startsWith("do research on ") || researchIntent.startsWith("search the web for ")) {
@@ -1952,9 +1962,12 @@ public class MainActivity extends Activity {
                 String query = command.substring("search youtube for ".length()).trim();
                 if (!query.isEmpty()) { searchYouTube(query); return; }
             }
-            if (command.startsWith("call ") || command.startsWith("phone ")) {
+            if (command.startsWith("call ") || command.startsWith("phone ")
+                    || command.startsWith("dial ")) {
                 String contact = command.startsWith("call ")
-                        ? command.substring(5).trim() : command.substring(6).trim();
+                        ? command.substring(5).trim()
+                        : command.startsWith("phone ")
+                        ? command.substring(6).trim() : command.substring(5).trim();
                 if (!contact.isEmpty()) { findAndCallContact(contact); return; }
             }
             if (command.startsWith("set an alarm for ") || command.startsWith("set alarm for ")
@@ -2183,16 +2196,14 @@ public class MainActivity extends Activity {
                 int hour = Integer.parseInt(matcher.group(1));
                 int minute = matcher.group(2) == null ? 0 : Integer.parseInt(matcher.group(2));
                 String meridiem = matcher.group(3);
-                if (minute > 59 || hour < 1 || hour > 12) {
-                    speakCommandReply("That alarm time is invalid, Boss. Please try again.");
+                if (minute > 59 || (meridiem != null && (hour < 1 || hour > 12))
+                        || (meridiem == null && (hour < 0 || hour > 23))) {
+                    speakCommandReply("That alarm time is invalid, Boss. Use 7 AM or 19:00, for example.");
                     return;
                 }
                 if (meridiem != null) {
                     boolean pm = meridiem.toLowerCase(Locale.ROOT).startsWith("p");
                     hour = (hour % 12) + (pm ? 12 : 0);
-                } else if (hour > 23) {
-                    speakCommandReply("That alarm hour is invalid, Boss.");
-                    return;
                 }
                 Intent alarm = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM);
                 alarm.putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour);
