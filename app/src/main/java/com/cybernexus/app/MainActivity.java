@@ -1375,7 +1375,13 @@ public class MainActivity extends Activity {
                     || nativeCommand.startsWith("nexus set an alarm for ")
                     || nativeCommand.startsWith("set an alarm for ")
                     || nativeCommand.startsWith("set alarm for ")
-                    || nativeCommand.startsWith("wake me up at ")) {
+                    || nativeCommand.startsWith("wake me up at ")
+                    || nativeCommand.equals("open red team")
+                    || nativeCommand.equals("start red team")
+                    || nativeCommand.equals("open red team console")
+                    || nativeCommand.equals("start red team console")
+                    || nativeCommand.equals("penetration testing")
+                    || nativeCommand.equals("run security assessment")) {
                 processVoiceCommand(message);
                 return;
             }
@@ -1981,6 +1987,17 @@ public class MainActivity extends Activity {
                 return;
             }
 
+            // Route CYBERNEXUS modules before generic Android app launching.
+            // RED TEAM is an in-app module, not an installed Android app.
+            if (command.equals("open red team") || command.equals("start red team")
+                    || command.equals("open red team console") || command.equals("start red team console")
+                    || command.equals("penetration testing") || command.equals("run security assessment")) {
+                selected = 5;
+                invalidate();
+                showRedTeamConsole();
+                return;
+            }
+
             // Route simple app-launch commands to Android instead of sending them to Groq chat.
             String appTarget = null;
             if (command.startsWith("open ")) appTarget = command.substring(5).trim();
@@ -2045,11 +2062,6 @@ public class MainActivity extends Activity {
             if (command.equals("suit up") || command.equals("activate combat mode")
                     || command.equals("power up the arc reactor") || command.equals("initiate flight systems")) {
                 speakCommandReply("Armour, flight and arc-reactor controls are cinematic commands only. CYBERNEXUS cannot control physical armour or weapons, Boss.");
-                return;
-            }
-            if (command.equals("open red team") || command.equals("start red team")
-                    || command.equals("penetration testing") || command.equals("run security assessment")) {
-                showRedTeamConsole();
                 return;
             }
             if (command.equals("take a look at this") || command.equals("look at this")
