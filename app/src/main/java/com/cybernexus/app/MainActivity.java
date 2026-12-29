@@ -1493,8 +1493,6 @@ public class MainActivity extends Activity {
                     || nativeCommand.contains("analyse my screen")
                     || nativeCommand.contains("analyze my screen")
                     || nativeCommand.contains("describe my screen")
-                    || nativeCommand.contains("where is the search bar")
-                    || nativeCommand.contains("find the search bar")
                     || nativeCommand.contains("identify the buttons on this screen")
                     || nativeCommand.contains("what is on my screen")) {
                 startScreenCapture(message);
@@ -2467,10 +2465,30 @@ public class MainActivity extends Activity {
                 openAutonomyAccessibilitySettings("Android screen control is not enabled.");
                 return;
             }
+            // Android can report the service as enabled before its AccessibilityService
+            // instance has reconnected after returning from another app. Wait briefly
+            // instead of repeatedly throwing Boss into Settings for ordinary commands.
             if (!NexusAutonomyService.isConnected()) {
-                openAutonomyAccessibilitySettings("Android reports the service enabled, but its control connection is not active.");
+                updateVoiceStatus("RECONNECTING · ANDROID CONTROL");
+                retryNexusScreenAction(action, value, spokenAction, 0);
                 return;
             }
+            executeNexusScreenAction(action, value, spokenAction);
+        }
+
+        private void retryNexusScreenAction(String action, String value, String spokenAction, int attempt) {
+            if (NexusAutonomyService.isConnected()) {
+                executeNexusScreenAction(action, value, spokenAction);
+                return;
+            }
+            if (attempt >= 10) {
+                speakCommandReply("Boss, Android says NEXUS Accessibility is enabled, but Android has not reconnected its control service yet. I did not change your settings. Please return to CYBERNEXUS and try once more; if it keeps happening, toggle NEXUS Android Autonomy off and on one time.");
+                return;
+            }
+            voiceHandler.postDelayed(() -> retryNexusScreenAction(action, value, spokenAction, attempt + 1), 300);
+        }
+
+        private void executeNexusScreenAction(String action, String value, String spokenAction) {
             if (!NexusAutonomyService.performUserAction(action, value)) {
                 android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
                 String detail = prefs.getString("autonomy_last_error", "");
