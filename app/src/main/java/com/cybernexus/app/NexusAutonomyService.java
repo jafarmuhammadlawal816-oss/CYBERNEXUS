@@ -20,9 +20,15 @@ public final class NexusAutonomyService extends AccessibilityService {
         return enabled != null && enabled.toLowerCase(Locale.ROOT).contains(expected.toLowerCase(Locale.ROOT));
     }
 
+    public static boolean isConnected() {
+        return activeInstance != null;
+    }
+
     public static boolean performUserAction(String action, String value) {
         NexusAutonomyService service = activeInstance;
-        if (service == null || action == null) return false;
+        if (service == null) return false;
+        if (action == null) { service.recordError("The requested Android action was empty."); return false; }
+        service.getSharedPreferences("nexus", MODE_PRIVATE).edit().remove("autonomy_last_error").apply();
         if (ACTION_SCROLL.equals(action)) return service.scroll(value);
         if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
         if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
