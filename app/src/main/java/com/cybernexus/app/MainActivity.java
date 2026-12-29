@@ -1509,7 +1509,15 @@ public class MainActivity extends Activity {
                     || nativeCommand.startsWith("set alarm for ")
                     || nativeCommand.startsWith("wake me up at ")
                     || nativeCommand.equals("scroll down") || nativeCommand.equals("scroll down please")
+                    || nativeCommand.equals("scroll down again") || nativeCommand.equals("keep scrolling down")
+                    || nativeCommand.equals("continue scrolling down")
                     || nativeCommand.equals("scroll up") || nativeCommand.equals("scroll up please")
+                    || nativeCommand.equals("scroll up again") || nativeCommand.equals("keep scrolling up")
+                    || nativeCommand.equals("continue scrolling up")
+                    || nativeCommand.equals("find the search bar") || nativeCommand.equals("find search bar")
+                    || nativeCommand.equals("where is the search bar") || nativeCommand.equals("locate the search bar")
+                    || nativeCommand.equals("focus the search bar") || nativeCommand.equals("tap the search bar")
+                    || nativeCommand.equals("open the search bar")
                     || nativeCommand.equals("swipe down") || nativeCommand.equals("swipe up")
                     || nativeCommand.equals("move down") || nativeCommand.equals("move up")
                     || nativeCommand.startsWith("tap ") || nativeCommand.startsWith("click ")
@@ -2111,11 +2119,23 @@ public class MainActivity extends Activity {
             }
 
             // Native Android screen-control commands bypass cloud chat.
-            if (command.equals("scroll down") || command.equals("scroll down please") || command.equals("swipe down") || command.equals("move down")) {
+            if (command.equals("find the search bar") || command.equals("find search bar")
+                    || command.equals("where is the search bar") || command.equals("locate the search bar")
+                    || command.equals("focus the search bar") || command.equals("tap the search bar")
+                    || command.equals("open the search bar")) {
+                performNexusScreenAction(NexusAutonomyService.ACTION_FIND_SEARCH_FIELD, "",
+                        "Finding and focusing the search field");
+                return;
+            }
+            if (command.equals("scroll down") || command.equals("scroll down please")
+                    || command.equals("scroll down again") || command.equals("keep scrolling down")
+                    || command.equals("continue scrolling down") || command.equals("swipe down") || command.equals("move down")) {
                 performNexusScreenAction(NexusAutonomyService.ACTION_SCROLL, "down", "Scrolling down");
                 return;
             }
-            if (command.equals("scroll up") || command.equals("scroll up please") || command.equals("swipe up") || command.equals("move up")) {
+            if (command.equals("scroll up") || command.equals("scroll up please")
+                    || command.equals("scroll up again") || command.equals("keep scrolling up")
+                    || command.equals("continue scrolling up") || command.equals("swipe up") || command.equals("move up")) {
                 performNexusScreenAction(NexusAutonomyService.ACTION_SCROLL, "up", "Scrolling up");
                 return;
             }
