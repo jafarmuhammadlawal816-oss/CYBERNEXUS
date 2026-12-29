@@ -196,13 +196,25 @@ public final class NexusAutonomyService extends AccessibilityService {
         if (node == null || depth > 35) return false;
         CharSequence label = node.getText();
         CharSequence description = node.getContentDescription();
-        String text = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
-        String desc = description == null ? "" : description.toString().toLowerCase(Locale.ROOT);
-        if ((text.equals(target) || desc.equals(target)) && node.isVisibleToUser()) {
+        String text = label == null ? "" : label.toString().toLowerCase(Locale.ROOT).trim();
+        String desc = description == null ? "" : description.toString().toLowerCase(Locale.ROOT).trim();
+        boolean exact = text.equals(target) || desc.equals(target);
+        boolean partial = !target.isEmpty() && (text.contains(target) || desc.contains(target));
+        if ((exact || partial) && node.isVisibleToUser()) {
             AccessibilityNodeInfo current = node;
-            for (int i = 0; i < 5 && current != null; i++) {
+            for (int i = 0; i < 7 && current != null; i++) {
                 if (current.isClickable() && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
                 current = current.getParent();
+            }
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            node.getBoundsInScreen(bounds);
+            if (!bounds.isEmpty() && android.os.Build.VERSION.SDK_INT >= 24) {
+                android.graphics.Path path = new android.graphics.Path();
+                path.moveTo(bounds.centerX(), bounds.centerY());
+                android.accessibilityservice.GestureDescription gesture =
+                        new android.accessibilityservice.GestureDescription.Builder()
+                                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 80)).build();
+                if (dispatchGesture(gesture, null, null)) return true;
             }
         }
         for (int i = 0; i < node.getChildCount(); i++) {
@@ -248,8 +260,8 @@ public final class NexusAutonomyService extends AccessibilityService {
             root.getBoundsInScreen(bounds);
             int x = bounds.centerX();
             int startY = "up".equalsIgnoreCase(direction)
-                    ? bounds.top + (int)(bounds.height() * 0.30f)
-                    : bounds.top + (int)(bounds.height() * 0.72f);
+                    ? bounds.top + (int)(bounds.height() * 0.18f)
+                    : bounds.top + (int)(bounds.height() * 0.88f);
             int endY = "up".equalsIgnoreCase(direction)
                     ? bounds.top + (int)(bounds.height() * 0.72f)
                     : bounds.top + (int)(bounds.height() * 0.30f);
@@ -257,7 +269,7 @@ public final class NexusAutonomyService extends AccessibilityService {
             path.moveTo(x, startY);
             path.lineTo(x, endY);
             android.accessibilityservice.GestureDescription.StrokeDescription stroke =
-                    new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 350);
+                    new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 500);
             boolean dispatched = dispatchGesture(
                     new android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build(),
                     null, null);
