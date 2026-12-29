@@ -33,6 +33,7 @@ public final class NexusAutonomyService extends AccessibilityService {
         if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
         if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
         if (ACTION_OPEN_FIRST_VIDEO.equals(action)) return service.openFirstVideoResult();
+        if (ACTION_FIND_SEARCH_FIELD.equals(action)) return service.focusSearchField();
         if (ACTION_BACK.equals(action)) return service.performGlobalAction(GLOBAL_ACTION_BACK);
         return false;
     }
@@ -60,6 +61,7 @@ public final class NexusAutonomyService extends AccessibilityService {
     public static final String ACTION_SCROLL = "com.cybernexus.app.AUTONOMY_SCROLL";
     public static final String ACTION_BACK = "com.cybernexus.app.AUTONOMY_BACK";
     public static final String ACTION_OPEN_FIRST_VIDEO = "com.cybernexus.app.AUTONOMY_OPEN_FIRST_VIDEO";
+    public static final String ACTION_FIND_SEARCH_FIELD = "com.cybernexus.app.AUTONOMY_FIND_SEARCH_FIELD";
     public static final String EXTRA_VALUE = "value";
     private String lastScreenSummary = "";
     private static final String PLAY_STORE_PACKAGE = "com.android.vending";
@@ -279,6 +281,60 @@ public final class NexusAutonomyService extends AccessibilityService {
             if (done) return true;
         }
         return false;
+    }
+
+    private boolean focusSearchField() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { recordError("No active screen is available to find a search field."); return false; }
+        try {
+            AccessibilityNodeInfo field = findSearchField(root, 0);
+            if (field == null) {
+                recordError("I couldn't find an exposed search or editable field on this screen. The app may hide its search control from Accessibility.");
+                return false;
+            }
+            boolean focused = field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            boolean clicked = field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            boolean ok = focused || clicked;
+            if (!ok) {
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                field.getBoundsInScreen(bounds);
+                if (!bounds.isEmpty() && android.os.Build.VERSION.SDK_INT >= 24) {
+                    android.graphics.Path path = new android.graphics.Path();
+                    path.moveTo(bounds.centerX(), bounds.centerY());
+                    ok = dispatchGesture(new android.accessibilityservice.GestureDescription.Builder()
+                            .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 90)).build(), null, null);
+                }
+            }
+            field.recycle();
+            if (!ok) recordError("The search field was found, but Android would not focus it.");
+            return ok;
+        } finally { root.recycle(); }
+    }
+
+    private AccessibilityNodeInfo findSearchField(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 35) return null;
+        if (node.isVisibleToUser() && node.isEnabled() && node.isEditable()) {
+            StringBuilder hint = new StringBuilder();
+            CharSequence text = node.getText();
+            CharSequence desc = node.getContentDescription();
+            CharSequence hintText = android.os.Build.VERSION.SDK_INT >= 26 ? node.getHintText() : null;
+            CharSequence id = node.getViewIdResourceName();
+            if (text != null) hint.append(text).append(' ');
+            if (desc != null) hint.append(desc).append(' ');
+            if (hintText != null) hint.append(hintText).append(' ');
+            if (id != null) hint.append(id.replace('_', ' ').replace('/', ' '));
+            String label = hint.toString().toLowerCase(Locale.ROOT);
+            if (label.contains("search") || label.contains("query") || label.contains("find")
+                    || label.contains("url") || label.contains("address")) return AccessibilityNodeInfo.obtain(node);
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            AccessibilityNodeInfo match = findSearchField(child, depth + 1);
+            child.recycle();
+            if (match != null) return match;
+        }
+        return null;
     }
 
     private boolean typeIntoFocusedField(String value) {
