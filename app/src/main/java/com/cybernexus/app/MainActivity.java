@@ -2258,6 +2258,11 @@ public class MainActivity extends Activity {
                 return;
             }
             try {
+                android.content.SharedPreferences playPrefs = getSharedPreferences("nexus", MODE_PRIVATE);
+                playPrefs.edit().putBoolean("play_install_active", true)
+                        .putString("play_install_app", appName)
+                        .putString("play_install_stage", "SEARCH")
+                        .putString("play_install_status", "Searching Google Play").apply();
                 Intent playSearch = new Intent(Intent.ACTION_VIEW,
                         android.net.Uri.parse("market://search?q=" + android.net.Uri.encode(appName)));
                 playSearch.setPackage("com.android.vending");
@@ -2265,8 +2270,8 @@ public class MainActivity extends Activity {
                 if (playSearch.resolveActivity(getPackageManager()) != null) {
                     startActivity(playSearch);
                     updateVoiceStatus("GOOGLE PLAY · SEARCHING " + appName.toUpperCase(Locale.ROOT));
-                    speakCommandReply("Opening Google Play and searching for " + appName
-                            + ", Boss. Check the app publisher, then tap Install. Google Play may ask you to confirm.");
+                    speakCommandReply("Searching Google Play for " + appName
+                            + ", Boss. I'll look for its listing and tap Install when the matching listing is visible. Google Play may still require its own confirmation.");
                     return;
                 }
 
