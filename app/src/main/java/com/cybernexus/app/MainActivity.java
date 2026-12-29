@@ -1960,6 +1960,24 @@ public class MainActivity extends Activity {
                 return;
             }
 
+            // Native Android screen-control commands bypass cloud chat.
+            if (command.equals("scroll down") || command.equals("scroll down please") || command.equals("swipe down") || command.equals("move down")) {
+                performNexusScreenAction(NexusAutonomyService.ACTION_SCROLL, "down", "Scrolling down");
+                return;
+            }
+            if (command.equals("scroll up") || command.equals("scroll up please") || command.equals("swipe up") || command.equals("move up")) {
+                performNexusScreenAction(NexusAutonomyService.ACTION_SCROLL, "up", "Scrolling up");
+                return;
+            }
+            if (command.startsWith("tap ") || command.startsWith("click ")) {
+                String target = command.startsWith("tap ") ? command.substring(4).trim() : command.substring(6).trim();
+                if (!target.isEmpty()) { performNexusScreenAction(NexusAutonomyService.ACTION_TAP_TEXT, target, "Tapping " + target); return; }
+            }
+            if (command.equals("go back") || command.equals("press back") || command.equals("back")) {
+                performNexusScreenAction(NexusAutonomyService.ACTION_BACK, "", "Going back");
+                return;
+            }
+
             // Handle in-app search and contact actions before generic app launching.
             if (command.startsWith("open youtube and search for ")
                     || command.startsWith("open youtube and search ")) {
@@ -2251,6 +2269,21 @@ public class MainActivity extends Activity {
             } catch (Exception ex) {
                 speakCommandReply("I couldn't set that alarm, Boss. " + ex.getMessage());
             }
+        }
+
+        private void performNexusScreenAction(String action, String value, String spokenAction) {
+            if (!NexusAutonomyService.isEnabled(MainActivity.this)) {
+                speakCommandReply("Boss, Android screen control is not enabled. Please enable NEXUS Android Autonomy in Accessibility settings. I'll open the settings now.");
+                try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                catch (Exception ex) { updateVoiceStatus("ACCESSIBILITY SETTINGS UNAVAILABLE"); }
+                return;
+            }
+            if (!NexusAutonomyService.performUserAction(action, value)) {
+                speakCommandReply("Boss, Android Accessibility is enabled, but the NEXUS control service is not connected. Switch NEXUS Android Autonomy off and on in Accessibility settings, then try again.");
+                return;
+            }
+            updateVoiceStatus("ANDROID CONTROL · " + spokenAction.toUpperCase(Locale.ROOT));
+            speakReply(spokenAction + ", Boss.");
         }
 
         private void openPlayStoreSearch(String requestedName) {
