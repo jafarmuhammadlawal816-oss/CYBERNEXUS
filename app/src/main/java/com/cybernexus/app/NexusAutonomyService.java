@@ -25,6 +25,8 @@ public final class NexusAutonomyService extends AccessibilityService {
         if (service == null || action == null) return false;
         if (ACTION_SCROLL.equals(action)) return service.scroll(value);
         if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
+        if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
+        if (ACTION_OPEN_FIRST_VIDEO.equals(action)) return service.openFirstVideoResult();
         if (ACTION_BACK.equals(action)) return service.performGlobalAction(GLOBAL_ACTION_BACK);
         return false;
     }
@@ -51,6 +53,7 @@ public final class NexusAutonomyService extends AccessibilityService {
     public static final String ACTION_TYPE_TEXT = "com.cybernexus.app.AUTONOMY_TYPE_TEXT";
     public static final String ACTION_SCROLL = "com.cybernexus.app.AUTONOMY_SCROLL";
     public static final String ACTION_BACK = "com.cybernexus.app.AUTONOMY_BACK";
+    public static final String ACTION_OPEN_FIRST_VIDEO = "com.cybernexus.app.AUTONOMY_OPEN_FIRST_VIDEO";
     public static final String EXTRA_VALUE = "value";
     private String lastScreenSummary = "";
     private static final String PLAY_STORE_PACKAGE = "com.android.vending";
@@ -146,7 +149,8 @@ public final class NexusAutonomyService extends AccessibilityService {
         CharSequence desc = node.getContentDescription();
         String label = text == null ? "" : text.toString().toLowerCase(Locale.ROOT);
         String description = desc == null ? "" : desc.toString().toLowerCase(Locale.ROOT);
-        boolean match = label.equals(wanted) || description.equals(wanted);
+        boolean match = label.equals(wanted) || description.equals(wanted)
+                || (!wanted.isEmpty() && (label.contains(wanted) || description.contains(wanted)));
         if (match && node.isVisibleToUser()) {
             AccessibilityNodeInfo current = node;
             for (int i = 0; i < 5 && current != null; i++) {
@@ -178,6 +182,50 @@ public final class NexusAutonomyService extends AccessibilityService {
         } catch (Exception ex) {
             recordError("Could not open app: " + ex.getMessage());
         }
+    }
+
+    private boolean openFirstVideoResult() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { recordError("No active screen is available."); return false; }
+        try {
+            String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+            if (!pkg.contains("youtube") && !pkg.contains("browser")) {
+                recordError("The first-video command is intended for YouTube or a browser search-results page.");
+                return false;
+            }
+            android.graphics.Rect rootBounds = new android.graphics.Rect();
+            root.getBoundsInScreen(rootBounds);
+            return findFirstVideoCandidate(root, rootBounds, 0);
+        } finally { root.recycle(); }
+    }
+
+    private boolean findFirstVideoCandidate(AccessibilityNodeInfo node,
+                                             android.graphics.Rect rootBounds, int depth) {
+        if (node == null || depth > 30) return false;
+        if (node.isVisibleToUser() && node.isClickable()) {
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            node.getBoundsInScreen(bounds);
+            CharSequence text = node.getText();
+            CharSequence desc = node.getContentDescription();
+            String label = ((text == null ? "" : text.toString()) + " "
+                    + (desc == null ? "" : desc.toString())).toLowerCase(Locale.ROOT);
+            boolean videoHint = label.contains("views") || label.contains("view ")
+                    || label.contains("video") || label.contains("watch")
+                    || label.contains("ago") || label.contains("shorts");
+            boolean plausiblePosition = bounds.width() > rootBounds.width() * 0.35f
+                    && bounds.height() > 0 && bounds.top > rootBounds.top + rootBounds.height() * 0.08f
+                    && bounds.top < rootBounds.bottom - rootBounds.height() * 0.12f;
+            if (videoHint && plausiblePosition
+                    && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            boolean opened = findFirstVideoCandidate(child, rootBounds, depth + 1);
+            child.recycle();
+            if (opened) return true;
+        }
+        return false;
     }
 
     private boolean tapVisibleText(String target) {
@@ -227,21 +275,22 @@ public final class NexusAutonomyService extends AccessibilityService {
         return false;
     }
 
-    private void typeIntoFocusedField(String value) {
-        if (value == null) return;
+    private boolean typeIntoFocusedField(String value) {
+        if (value == null) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) { recordError("No active screen is available."); return; }
+        if (root == null) { recordError("No active screen is available."); return false; }
         try {
             AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
             if (field == null || !field.isEditable()) {
-                recordError("No editable field is focused. NEXUS will not guess where to type.");
-                return;
+                recordError("No editable field is focused. Tap a text field first.");
+                return false;
             }
             Bundle args = new Bundle();
             args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
-            if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
-                recordError("Android did not allow text entry in the focused field.");
+            boolean ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
             field.recycle();
+            if (!ok) recordError("Android did not allow text entry in the focused field.");
+            return ok;
         } finally { root.recycle(); }
     }
 
