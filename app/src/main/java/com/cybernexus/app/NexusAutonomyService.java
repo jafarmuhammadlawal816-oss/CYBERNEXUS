@@ -111,11 +111,19 @@ public final class NexusAutonomyService extends AccessibilityService {
         if (intent == null) return START_NOT_STICKY;
         String action = intent.getAction();
         String value = intent.getStringExtra(EXTRA_VALUE);
-        if (ACTION_OPEN_APP.equals(action)) openApp(value);
-        else if (ACTION_TAP_TEXT.equals(action)) tapVisibleText(value);
-        else if (ACTION_TYPE_TEXT.equals(action)) typeIntoFocusedField(value);
-        else if (ACTION_SCROLL.equals(action)) scroll(value);
-        else if (ACTION_BACK.equals(action)) performGlobalAction(GLOBAL_ACTION_BACK);
+        boolean ok = false;
+        if (ACTION_OPEN_APP.equals(action)) { openApp(value); ok = true; }
+        else if (ACTION_TAP_TEXT.equals(action)) ok = tapVisibleText(value);
+        else if (ACTION_TYPE_TEXT.equals(action)) ok = typeIntoFocusedField(value);
+        else if (ACTION_SCROLL.equals(action)) ok = scroll(value);
+        else if (ACTION_BACK.equals(action)) ok = performGlobalAction(GLOBAL_ACTION_BACK);
+        else if (ACTION_FIND_SEARCH_FIELD.equals(action)) ok = focusSearchField();
+        else if (ACTION_OPEN_FIRST_VIDEO.equals(action)) ok = openFirstVideoResult();
+        if (!ok && (ACTION_TAP_TEXT.equals(action) || ACTION_TYPE_TEXT.equals(action)
+                || ACTION_SCROLL.equals(action) || ACTION_BACK.equals(action)
+                || ACTION_FIND_SEARCH_FIELD.equals(action) || ACTION_OPEN_FIRST_VIDEO.equals(action))) {
+            recordError("Android received the command, but could not complete it on the current screen.");
+        }
         return START_NOT_STICKY;
     }
 
