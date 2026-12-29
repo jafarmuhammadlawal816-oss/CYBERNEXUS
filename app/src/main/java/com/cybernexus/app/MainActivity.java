@@ -2433,18 +2433,34 @@ public class MainActivity extends Activity {
 
                 // Speech recognition may return either digits ("7:30 AM") or words
                 // ("seven thirty AM"). Convert common minute phrases before hours.
-                String[][] minuteWords = {
-                        {"twenty five", "25"}, {"forty five", "45"},
-                        {"fifteen", "15"}, {"thirty", "30"}, {"forty", "40"},
-                        {"fifty", "50"}, {"twenty", "20"}, {"ten", "10"},
-                        {"five", "05"}
-                };
-                for (String[] phrase : minuteWords) {
-                    parsedTime = parsedTime.replaceAll("\\b" + phrase[0] + "\\b", ":" + phrase[1]);
+                // Convert spoken minute values from zero through fifty-nine.
+                // Longest phrases are replaced first so "twenty five" becomes :25,
+                // not two separate values.
+                String[] units = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
+                String[] tens = {"", "", "twenty", "thirty", "forty", "fifty"};
+                java.util.LinkedHashMap<String, String> minuteWords = new java.util.LinkedHashMap<>();
+                minuteWords.put("oh", "00");
+                for (int n = 1; n <= 19; n++) {
+                    String[] teens = {"", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                            "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
+                    minuteWords.put(teens[n], String.format(Locale.ROOT, "%02d", n));
                 }
-                String[] spokenNumbers = {"one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"};
+                for (int ten = 2; ten <= 5; ten++) {
+                    minuteWords.put(tens[ten], String.format(Locale.ROOT, "%02d", ten * 10));
+                    for (int unit = 1; unit <= 9; unit++) {
+                        minuteWords.put(tens[ten] + " " + units[unit],
+                                String.format(Locale.ROOT, "%02d", ten * 10 + unit));
+                    }
+                }
+                java.util.List<String> minutePhrases = new java.util.ArrayList<>(minuteWords.keySet());
+                minutePhrases.sort((left, right) -> Integer.compare(right.length(), left.length()));
+                for (String phrase : minutePhrases) {
+                    parsedTime = parsedTime.replaceAll("\\b" + java.util.regex.Pattern.quote(phrase) + "\\b",
+                            ":" + minuteWords.get(phrase));
+                }
+                String[] spokenNumbers = {"zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"};
                 for (int i = 0; i < spokenNumbers.length; i++) {
-                    parsedTime = parsedTime.replaceAll("\\b" + spokenNumbers[i] + "\\b", String.valueOf(i + 1));
+                    parsedTime = parsedTime.replaceAll("\\b" + spokenNumbers[i] + "\\b", String.valueOf(i));
                 }
                 // Android speech recognition may split AM/PM into two tokens
                 // ("a m") and may omit a leading zero in spoken minutes ("7 5 AM").
