@@ -2436,18 +2436,26 @@ public class MainActivity extends Activity {
             }
         }
 
+        private void openAutonomyAccessibilitySettings(String reason) {
+            speakCommandReply("Boss, " + reason + " Open NEXUS Android Autonomy in Accessibility settings. If it is already enabled, switch it off and back on, then return to CYBERNEXUS.");
+            try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+            catch (Exception ex) { updateVoiceStatus("ACCESSIBILITY SETTINGS UNAVAILABLE"); }
+        }
+
         private void performNexusScreenAction(String action, String value, String spokenAction) {
             if (!NexusAutonomyService.isEnabled(MainActivity.this)) {
-                speakCommandReply("Boss, Android screen control is not enabled. Please enable NEXUS Android Autonomy in Accessibility settings. I'll open the settings now.");
-                try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
-                catch (Exception ex) { updateVoiceStatus("ACCESSIBILITY SETTINGS UNAVAILABLE"); }
+                openAutonomyAccessibilitySettings("Android screen control is not enabled.");
+                return;
+            }
+            if (!NexusAutonomyService.isConnected()) {
+                openAutonomyAccessibilitySettings("Android reports the service enabled, but its control connection is not active.");
                 return;
             }
             if (!NexusAutonomyService.performUserAction(action, value)) {
                 android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
                 String detail = prefs.getString("autonomy_last_error", "");
-                speakCommandReply("Boss, I couldn't complete that Android action. "
-                        + (detail.isEmpty() ? "The control service may not be connected, or the target is not exposed to Accessibility." : detail));
+                speakCommandReply("Boss, the Android control service is connected, but that action failed. "
+                        + (detail.isEmpty() ? "The target may not expose the requested control to Accessibility." : detail));
                 return;
             }
             updateVoiceStatus("ANDROID CONTROL · " + spokenAction.toUpperCase(Locale.ROOT));
@@ -2456,6 +2464,11 @@ public class MainActivity extends Activity {
 
         private void openPlayStoreSearch(String requestedName) {
             String appName = requestedName == null ? "" : requestedName.trim();
+            if (!NexusAutonomyService.isEnabled(MainActivity.this)
+                    || !NexusAutonomyService.isConnected()) {
+                openAutonomyAccessibilitySettings("Play Store installation automation needs the NEXUS Android Autonomy service connected.");
+                return;
+            }
             if (appName.isEmpty()) {
                 speakCommandReply("Tell me the name of the app you want from Google Play, Boss.");
                 return;
