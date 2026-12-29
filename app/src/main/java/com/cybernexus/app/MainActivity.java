@@ -1370,7 +1370,9 @@ public class MainActivity extends Activity {
 
         private void sendAiMessage(String message) {
             String nativeCommand = normaliseVoice(message);
-            if (nativeCommand.startsWith("nexus call ") || nativeCommand.startsWith("call ")
+            if (nativeCommand.startsWith("install ") || nativeCommand.startsWith("install app ")
+                    || nativeCommand.startsWith("download ") || nativeCommand.startsWith("get app ")
+                    || nativeCommand.startsWith("nexus call ") || nativeCommand.startsWith("call ")
                     || nativeCommand.startsWith("phone ") || nativeCommand.startsWith("dial ")
                     || nativeCommand.startsWith("nexus set an alarm for ")
                     || nativeCommand.startsWith("set an alarm for ")
@@ -1987,6 +1989,22 @@ public class MainActivity extends Activity {
                 return;
             }
 
+            // Play Store installation requests must be handled before generic app launching.
+            if (command.startsWith("install app ") || command.startsWith("install ")
+                    || command.startsWith("download ") || command.startsWith("get app ")) {
+                String appName = command.startsWith("install app ")
+                        ? command.substring("install app ".length()).trim()
+                        : command.startsWith("install ")
+                        ? command.substring("install ".length()).trim()
+                        : command.startsWith("download ")
+                        ? command.substring("download ".length()).trim()
+                        : command.substring("get app ".length()).trim();
+                if (!appName.isEmpty()) {
+                    openPlayStoreSearch(appName);
+                    return;
+                }
+            }
+
             // Route CYBERNEXUS modules before generic Android app launching.
             // RED TEAM is an in-app module, not an installed Android app.
             if (command.equals("open red team") || command.equals("start red team")
@@ -2230,6 +2248,39 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ex) {
                 speakCommandReply("I couldn't set that alarm, Boss. " + ex.getMessage());
+            }
+        }
+
+        private void openPlayStoreSearch(String requestedName) {
+            String appName = requestedName == null ? "" : requestedName.trim();
+            if (appName.isEmpty()) {
+                speakCommandReply("Tell me the name of the app you want from Google Play, Boss.");
+                return;
+            }
+            try {
+                Intent playSearch = new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("market://search?q=" + android.net.Uri.encode(appName)));
+                playSearch.setPackage("com.android.vending");
+                playSearch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (playSearch.resolveActivity(getPackageManager()) != null) {
+                    startActivity(playSearch);
+                    updateVoiceStatus("GOOGLE PLAY · SEARCHING " + appName.toUpperCase(Locale.ROOT));
+                    speakCommandReply("Opening Google Play and searching for " + appName
+                            + ", Boss. Check the app publisher, then tap Install. Google Play may ask you to confirm.");
+                    return;
+                }
+
+                Intent webSearch = new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://play.google.com/store/search?q="
+                                + android.net.Uri.encode(appName) + "&c=apps"));
+                webSearch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(webSearch);
+                updateVoiceStatus("PLAY STORE WEB · SEARCHING " + appName.toUpperCase(Locale.ROOT));
+                speakCommandReply("Opening the Google Play app search for " + appName
+                        + ", Boss. Select the correct app and complete Google's installation confirmation.");
+            } catch (Exception ex) {
+                speakCommandReply("I couldn't open Google Play for " + appName
+                        + ", Boss. " + (ex.getMessage() == null ? "Please check that Play Store is available." : ex.getMessage()));
             }
         }
 
