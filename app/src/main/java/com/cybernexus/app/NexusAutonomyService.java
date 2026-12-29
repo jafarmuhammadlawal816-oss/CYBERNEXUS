@@ -23,11 +23,10 @@ public final class NexusAutonomyService extends AccessibilityService {
     public static boolean performUserAction(String action, String value) {
         NexusAutonomyService service = activeInstance;
         if (service == null || action == null) return false;
-        if (ACTION_SCROLL.equals(action)) service.scroll(value);
-        else if (ACTION_TAP_TEXT.equals(action)) service.tapVisibleText(value);
-        else if (ACTION_BACK.equals(action)) service.performGlobalAction(GLOBAL_ACTION_BACK);
-        else return false;
-        return true;
+        if (ACTION_SCROLL.equals(action)) return service.scroll(value);
+        if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
+        if (ACTION_BACK.equals(action)) return service.performGlobalAction(GLOBAL_ACTION_BACK);
+        return false;
     }
 
     @Override protected void onServiceConnected() {
@@ -181,13 +180,15 @@ public final class NexusAutonomyService extends AccessibilityService {
         }
     }
 
-    private void tapVisibleText(String target) {
-        if (target == null || target.trim().isEmpty()) return;
+    private boolean tapVisibleText(String target) {
+        if (target == null || target.trim().isEmpty()) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) { recordError("No active screen is available."); return; }
+        if (root == null) { recordError("No active screen is available."); return false; }
         try {
-            if (!tapMatch(root, target.trim().toLowerCase(Locale.ROOT), 0))
-                recordError("Could not find a visible clickable item matching: " + target);
+            boolean tapped = tapMatch(root, target.trim().toLowerCase(Locale.ROOT), 0);
+            if (!tapped) recordError("Could not find a visible clickable item matching: " + target
+                    + ". The app may not expose that control to Android Accessibility.");
+            return tapped;
         } finally { root.recycle(); }
     }
 
@@ -232,14 +233,36 @@ public final class NexusAutonomyService extends AccessibilityService {
         } finally { root.recycle(); }
     }
 
-    private void scroll(String direction) {
+    private boolean scroll(String direction) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
+        if (root == null) { recordError("No active screen is available for scrolling."); return false; }
         try {
             int action = "up".equalsIgnoreCase(direction)
                     ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
                     : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
-            if (!scrollNode(root, action, 0)) recordError("No accessible scrollable area was found.");
+            if (scrollNode(root, action, 0)) return true;
+
+            // Many apps (including video feeds and custom-rendered screens) do not
+            // expose a scrollable AccessibilityNode. Fall back to a user-requested swipe.
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            root.getBoundsInScreen(bounds);
+            int x = bounds.centerX();
+            int startY = "up".equalsIgnoreCase(direction)
+                    ? bounds.top + (int)(bounds.height() * 0.30f)
+                    : bounds.top + (int)(bounds.height() * 0.72f);
+            int endY = "up".equalsIgnoreCase(direction)
+                    ? bounds.top + (int)(bounds.height() * 0.72f)
+                    : bounds.top + (int)(bounds.height() * 0.30f);
+            android.graphics.Path path = new android.graphics.Path();
+            path.moveTo(x, startY);
+            path.lineTo(x, endY);
+            android.accessibilityservice.GestureDescription.StrokeDescription stroke =
+                    new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 350);
+            boolean dispatched = dispatchGesture(
+                    new android.accessibilityservice.GestureDescription.Builder().addStroke(stroke).build(),
+                    null, null);
+            if (!dispatched) recordError("Android rejected the swipe gesture. Check that NEXUS Accessibility is enabled.");
+            return dispatched;
         } finally { root.recycle(); }
     }
 
