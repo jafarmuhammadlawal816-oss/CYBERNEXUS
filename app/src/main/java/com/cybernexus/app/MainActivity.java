@@ -2354,9 +2354,6 @@ public class MainActivity extends Activity {
         if (requestCode == 732 && resultCode == RESULT_OK && nexusView != null) {
             nexusView.analyseCapturedImage(data);
         }
-        if (requestCode == 733 && resultCode == RESULT_OK && nexusView != null) {
-            nexusView.handlePickedPhone(data);
-        }
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
