@@ -1728,6 +1728,8 @@ public class MainActivity extends Activity {
             voiceDialog=new AlertDialog.Builder(MainActivity.this).create();voiceDialog.setView(layout,0,0,0,0);
             stop.setOnClickListener(v->{stopVoiceSession();if(voiceDialog!=null)voiceDialog.dismiss();});
             voiceSessionActive=true;voiceStandby=false;voiceDialog.setOnDismissListener(v->stopVoiceSession());voiceDialog.show();
+            startVoiceKeepAlive();
+            startPlayInstallStatusMonitor();
             if(voiceDialog.getWindow()!=null){voiceDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);voiceDialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.92),(int)(getResources().getDisplayMetrics().heightPixels*.72));}
             if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},RECORD_AUDIO_REQUEST);else beginVoiceRecognition();
             invalidate();
@@ -2319,6 +2321,45 @@ public class MainActivity extends Activity {
             return false;
         }
 
+        private String lastAnnouncedPlayStatus = "";
+
+        private void startVoiceKeepAlive() {
+            Intent service = new Intent(MainActivity.this, NexusVoiceKeepAliveService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+            else startService(service);
+        }
+
+        private void startPlayInstallStatusMonitor() {
+            voiceHandler.post(new Runnable() {
+                @Override public void run() {
+                    if (!voiceSessionActive) return;
+                    android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
+                    String status = prefs.getString("play_install_status", "");
+                    String stage = prefs.getString("play_install_stage", "");
+                    String app = prefs.getString("play_install_app", "");
+                    if (!status.isEmpty() && !status.equals(lastAnnouncedPlayStatus)) {
+                        lastAnnouncedPlayStatus = status;
+                        updateVoiceStatus("PLAY STORE · " + status.toUpperCase(Locale.ROOT));
+                        String spoken;
+                        if ("DONE".equals(stage)) {
+                            spoken = status.toLowerCase(Locale.ROOT).contains("already")
+                                    ? app + " already appears to be installed, Boss."
+                                    : "Installation complete, Boss. " + app + " is ready.";
+                        } else if ("LISTING".equals(stage)) {
+                            spoken = "I found " + app + " on Google Play and am opening its listing, Boss.";
+                        } else if ("DOWNLOADING".equals(stage)) {
+                            spoken = "The Install button has been tapped for " + app
+                                    + ". I'm waiting for Google Play to finish, Boss.";
+                        } else {
+                            spoken = status + ", Boss.";
+                        }
+                        speakReply(spoken);
+                    }
+                    voiceHandler.postDelayed(this, 900);
+                }
+            });
+        }
+
         private void updateVoiceStatus(String message) {
             if (voiceStatusView != null) voiceStatusView.setText(message);
         }
@@ -2337,6 +2378,7 @@ public class MainActivity extends Activity {
                 nexusVoicePlayer = null;
             }
             voiceHandler.removeCallbacksAndMessages(null);
+            stopService(new Intent(MainActivity.this, NexusVoiceKeepAliveService.class));
             if (speechRecognizer != null) {
                 try { speechRecognizer.cancel(); speechRecognizer.destroy(); }
                 catch (Exception ignored) {}
@@ -2484,8 +2526,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         if (nexusView != null) {
-            resumeVoiceWhenForegrounded = nexusView.isVoiceSessionActive();
-            nexusView.pauseVoiceSession();
+            // Keep the user-started voice session alive while another app is foregrounded.
+            // NexusVoiceKeepAliveService holds a visible microphone foreground-service notification.
+            resumeVoiceWhenForegrounded = false;
         }
         super.onStop();
     }
