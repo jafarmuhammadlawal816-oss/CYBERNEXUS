@@ -12,6 +12,41 @@ import java.util.Locale;
  * Operates only on visible UI exposed by Android Accessibility.
  */
 public final class NexusAutonomyService extends AccessibilityService {
+    private static volatile NexusAutonomyService activeInstance;
+
+    public static boolean isEnabled(android.content.Context context) {
+        String expected = context.getPackageName() + "/" + NexusAutonomyService.class.getName();
+        String enabled = android.provider.Settings.Secure.getString(context.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return enabled != null && enabled.toLowerCase(Locale.ROOT).contains(expected.toLowerCase(Locale.ROOT));
+    }
+
+    public static boolean performUserAction(String action, String value) {
+        NexusAutonomyService service = activeInstance;
+        if (service == null || action == null) return false;
+        if (ACTION_SCROLL.equals(action)) service.scroll(value);
+        else if (ACTION_TAP_TEXT.equals(action)) service.tapVisibleText(value);
+        else if (ACTION_BACK.equals(action)) service.performGlobalAction(GLOBAL_ACTION_BACK);
+        else return false;
+        return true;
+    }
+
+    @Override protected void onServiceConnected() {
+        super.onServiceConnected();
+        activeInstance = this;
+        getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("autonomy_service_connected", true).apply();
+    }
+
+    @Override public boolean onUnbind(Intent intent) {
+        if (activeInstance == this) activeInstance = null;
+        getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("autonomy_service_connected", false).apply();
+        return super.onUnbind(intent);
+    }
+
+    @Override public void onDestroy() {
+        if (activeInstance == this) activeInstance = null;
+        getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("autonomy_service_connected", false).apply();
+        super.onDestroy();
+    }
     public static final String ACTION_OPEN_APP = "com.cybernexus.app.AUTONOMY_OPEN_APP";
     public static final String ACTION_TAP_TEXT = "com.cybernexus.app.AUTONOMY_TAP_TEXT";
     public static final String ACTION_TYPE_TEXT = "com.cybernexus.app.AUTONOMY_TYPE_TEXT";
