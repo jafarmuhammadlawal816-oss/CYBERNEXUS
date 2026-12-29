@@ -1513,6 +1513,12 @@ public class MainActivity extends Activity {
                     || nativeCommand.equals("swipe down") || nativeCommand.equals("swipe up")
                     || nativeCommand.equals("move down") || nativeCommand.equals("move up")
                     || nativeCommand.startsWith("tap ") || nativeCommand.startsWith("click ")
+                    || nativeCommand.startsWith("find and tap ") || nativeCommand.startsWith("type ")
+                    || nativeCommand.equals("open first video") || nativeCommand.equals("play first video")
+                    || nativeCommand.equals("open the first video") || nativeCommand.equals("play the first video")
+                    || nativeCommand.equals("select first video") || nativeCommand.equals("open first result")
+                    || nativeCommand.startsWith("open ") || nativeCommand.startsWith("launch ")
+                    || nativeCommand.startsWith("start app ")
                     || nativeCommand.equals("go back") || nativeCommand.equals("press back")
                     || nativeCommand.equals("back")
                     || nativeCommand.equals("open red team")
@@ -2113,9 +2119,24 @@ public class MainActivity extends Activity {
                 performNexusScreenAction(NexusAutonomyService.ACTION_SCROLL, "up", "Scrolling up");
                 return;
             }
-            if (command.startsWith("tap ") || command.startsWith("click ")) {
-                String target = command.startsWith("tap ") ? command.substring(4).trim() : command.substring(6).trim();
+            if (command.startsWith("tap ") || command.startsWith("click ") || command.startsWith("find and tap ")) {
+                String target = command.startsWith("find and tap ") ? command.substring(13).trim()
+                        : command.startsWith("tap ") ? command.substring(4).trim() : command.substring(6).trim();
                 if (!target.isEmpty()) { performNexusScreenAction(NexusAutonomyService.ACTION_TAP_TEXT, target, "Tapping " + target); return; }
+            }
+            if (command.equals("open first video") || command.equals("play first video")
+                    || command.equals("open the first video") || command.equals("play the first video")
+                    || command.equals("select first video") || command.equals("open first result")) {
+                performNexusScreenAction(NexusAutonomyService.ACTION_OPEN_FIRST_VIDEO, "",
+                        "Opening the first visible video result");
+                return;
+            }
+            if (command.startsWith("type ")) {
+                String value = command.substring(5).trim();
+                if (!value.isEmpty()) {
+                    performNexusScreenAction(NexusAutonomyService.ACTION_TYPE_TEXT, value, "Typing your text");
+                    return;
+                }
             }
             if (command.equals("go back") || command.equals("press back") || command.equals("back")) {
                 performNexusScreenAction(NexusAutonomyService.ACTION_BACK, "", "Going back");
@@ -2423,7 +2444,10 @@ public class MainActivity extends Activity {
                 return;
             }
             if (!NexusAutonomyService.performUserAction(action, value)) {
-                speakCommandReply("Boss, Android Accessibility is enabled, but the NEXUS control service is not connected. Switch NEXUS Android Autonomy off and on in Accessibility settings, then try again.");
+                android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
+                String detail = prefs.getString("autonomy_last_error", "");
+                speakCommandReply("Boss, I couldn't complete that Android action. "
+                        + (detail.isEmpty() ? "The control service may not be connected, or the target is not exposed to Accessibility." : detail));
                 return;
             }
             updateVoiceStatus("ANDROID CONTROL · " + spokenAction.toUpperCase(Locale.ROOT));
