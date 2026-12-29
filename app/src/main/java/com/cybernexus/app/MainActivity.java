@@ -2425,18 +2425,34 @@ public class MainActivity extends Activity {
 
         private void setAlarmFromVoice(String spokenTime) {
             try {
-                String parsedTime = spokenTime == null ? "" : spokenTime.trim().toLowerCase(Locale.ROOT)
-                        .replaceAll("\\b(o'clock|oclock)\\b", "")
+                String parsedTime = spokenTime == null ? "" : spokenTime.trim().toLowerCase(Locale.ROOT);
+                parsedTime = parsedTime.replaceAll("[,;.!?]", " ")
+                        .replaceAll("\\b(nexus|boss|please|set|an|alarm|for|at|wake|me|up)\\b", " ")
+                        .replaceAll("\\b(o'clock|oclock)\\b", " ")
                         .replaceAll("\\s+", " ").trim();
+
+                // Speech recognition may return either digits ("7:30 AM") or words
+                // ("seven thirty AM"). Convert common minute phrases before hours.
+                String[][] minuteWords = {
+                        {"twenty five", "25"}, {"forty five", "45"},
+                        {"fifteen", "15"}, {"thirty", "30"}, {"forty", "40"},
+                        {"fifty", "50"}, {"twenty", "20"}, {"ten", "10"},
+                        {"five", "05"}
+                };
+                for (String[] phrase : minuteWords) {
+                    parsedTime = parsedTime.replaceAll("\\b" + phrase[0] + "\\b", ":" + phrase[1]);
+                }
                 String[] spokenNumbers = {"one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"};
                 for (int i = 0; i < spokenNumbers.length; i++) {
                     parsedTime = parsedTime.replaceAll("\\b" + spokenNumbers[i] + "\\b", String.valueOf(i + 1));
                 }
+                parsedTime = parsedTime.replaceAll("\\s*[:.]\\s*", ":")
+                        .replaceAll("\\s+", " ").trim();
                 java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
-                        "^(\\d{1,2})(?::(\\d{2})|\\s+(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
+                        "^(\\d{1,2})(?::(\\d{1,2})|\\s+(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?$",
                         java.util.regex.Pattern.CASE_INSENSITIVE).matcher(parsedTime);
                 if (!matcher.matches()) {
-                    speakCommandReply("Please say a time like set alarm for 7:30 AM, Boss.");
+                    speakCommandReply("I couldn't recognise that alarm time. Try 7:30 AM or say seven thirty AM, Boss.");
                     return;
                 }
                 int hour = Integer.parseInt(matcher.group(1));
@@ -2459,7 +2475,7 @@ public class MainActivity extends Activity {
                 alarm.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
                 if (alarm.resolveActivity(getPackageManager()) != null) {
                     startActivity(alarm);
-                    speakCommandReply("Alarm request sent for " + spokenTime + ", Boss.");
+                    speakCommandReply("Alarm request sent for " + spokenTime + ", Boss. Check your Clock app to confirm it was saved.");
                 } else {
                     speakCommandReply("No compatible alarm app was found on this device, Boss.");
                 }
