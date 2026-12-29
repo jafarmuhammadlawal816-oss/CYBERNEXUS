@@ -2476,6 +2476,8 @@ public class MainActivity extends Activity {
                 launcherQuery.addCategory(Intent.CATEGORY_LAUNCHER);
                 List<android.content.pm.ResolveInfo> apps =
                         getPackageManager().queryIntentActivities(launcherQuery, 0);
+                android.content.pm.ResolveInfo exactMatch = null;
+                ArrayList<android.content.pm.ResolveInfo> partialMatches = new ArrayList<>();
                 for (android.content.pm.ResolveInfo app : apps) {
                     if (app.activityInfo == null) continue;
                     CharSequence labelValue = app.loadLabel(getPackageManager());
@@ -2484,13 +2486,32 @@ public class MainActivity extends Activity {
                     String packageAlias = normaliseVoice(packageName.substring(
                             packageName.lastIndexOf('.') + 1).replace('_', ' '));
                     if (label.equals(wanted) || packageAlias.equals(wanted)) {
-                        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
-                        if (launch == null) continue;
-                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(launch);
-                        updateVoiceStatus("LAUNCHING " + label.toUpperCase(Locale.ROOT));
-                        return true;
+                        exactMatch = app;
+                        break;
                     }
+                    if ((!label.isEmpty() && label.contains(wanted))
+                            || (!packageAlias.isEmpty() && packageAlias.contains(wanted))) {
+                        partialMatches.add(app);
+                    }
+                }
+                // Fuzzy launch is allowed only when it resolves to one unique app.
+                android.content.pm.ResolveInfo chosen = exactMatch != null ? exactMatch
+                        : partialMatches.size() == 1 ? partialMatches.get(0) : null;
+                if (chosen != null) {
+                    String packageName = chosen.activityInfo.packageName;
+                    CharSequence labelValue = chosen.loadLabel(getPackageManager());
+                    String label = labelValue == null ? requestedName : labelValue.toString();
+                    Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                    if (launch == null) return false;
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launch);
+                    updateVoiceStatus("LAUNCHING " + label.toUpperCase(Locale.ROOT));
+                    return true;
+                }
+                if (partialMatches.size() > 1) {
+                    speakCommandReply("Boss, I found more than one app matching " + requestedName
+                            + ". Please say its full app name so I open the correct one.");
+                    return true;
                 }
             } catch (Exception ex) {
                 updateVoiceStatus("APP LAUNCH FAILED · " + ex.getMessage());
