@@ -2489,7 +2489,7 @@ public class MainActivity extends Activity {
         }
 
         private void executeNexusScreenAction(String action, String value, String spokenAction) {
-            if (!NexusAutonomyService.performUserAction(action, value)) {
+            if (!NexusAutonomyService.performUserAction(MainActivity.this, action, value)) {
                 android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
                 String detail = prefs.getString("autonomy_last_error", "");
                 speakCommandReply("Boss, the Android control service is connected, but that action failed. "
