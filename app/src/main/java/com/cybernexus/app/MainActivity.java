@@ -2128,6 +2128,7 @@ public class MainActivity extends Activity {
 
         private void requestAndPlaceCall(String number, String contactName) {
             pendingCallNumber = number;
+            pendingContactName = contactName;
             if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, 736);
                 speakCommandReply("Boss, allow phone permission once. Then I'll place the call to "
@@ -2147,6 +2148,26 @@ public class MainActivity extends Activity {
                 speakCommandReply("Android denied the call permission, Boss. Please check the phone permission.");
             } catch (Exception ex) {
                 speakCommandReply("I couldn't place that call, Boss. " + ex.getMessage());
+            }
+        }
+
+        void onContactsPermissionResult(boolean granted) {
+            if (granted && !pendingContactName.isEmpty()) {
+                String requested = pendingContactName;
+                pendingContactName = "";
+                findAndCallContact(requested);
+            } else if (!granted) {
+                speakCommandReply("Contacts permission was denied, Boss. I can't identify the number automatically.");
+            }
+        }
+
+        void onCallPermissionResult(boolean granted) {
+            if (granted && !pendingCallNumber.isEmpty()) {
+                placeCallNow(pendingCallNumber, pendingContactName);
+                pendingCallNumber = "";
+                pendingContactName = "";
+            } else if (!granted) {
+                speakCommandReply("Phone permission was denied, Boss. I did not place the call.");
             }
         }
 
@@ -2355,6 +2376,14 @@ public class MainActivity extends Activity {
                 nexusView.showNexusMessage("NOTIFICATION PERMISSION REQUIRED",
                         "Allow notifications so the NEXUS research stop control remains available.", "CLOSE");
             }
+        }
+        if (requestCode == 735 && nexusView != null) {
+            nexusView.onContactsPermissionResult(
+                    grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
+        }
+        if (requestCode == 736 && nexusView != null) {
+            nexusView.onCallPermissionResult(
+                    grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
         }
     }
 
