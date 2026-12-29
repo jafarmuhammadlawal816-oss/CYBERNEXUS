@@ -29,6 +29,7 @@ import android.graphics.Canvas;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.provider.MediaStore;
+import android.database.Cursor;
 import android.util.Base64;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -1939,6 +1940,24 @@ public class MainActivity extends Activity {
                 return;
             }
 
+            // Handle in-app search and contact actions before generic app launching.
+            if (command.startsWith("open youtube and search for ")
+                    || command.startsWith("open youtube and search ")) {
+                String query = command.startsWith("open youtube and search for ")
+                        ? command.substring("open youtube and search for ".length()).trim()
+                        : command.substring("open youtube and search ".length()).trim();
+                if (!query.isEmpty()) { searchYouTube(query); return; }
+            }
+            if (command.startsWith("search youtube for ")) {
+                String query = command.substring("search youtube for ".length()).trim();
+                if (!query.isEmpty()) { searchYouTube(query); return; }
+            }
+            if (command.startsWith("call ") || command.startsWith("phone ")) {
+                String contact = command.startsWith("call ")
+                        ? command.substring(5).trim() : command.substring(6).trim();
+                if (!contact.isEmpty()) { startContactCallPicker(contact); return; }
+            }
+
             // Route simple app-launch commands to Android instead of sending them to Groq chat.
             String appTarget = null;
             if (command.startsWith("open ")) appTarget = command.substring(5).trim();
@@ -2020,6 +2039,83 @@ public class MainActivity extends Activity {
             if (!command.isEmpty()) sendAiMessage(command);
         }
 
+        private void searchYouTube(String query) {
+            try {
+                Intent search = new Intent(Intent.ACTION_SEARCH);
+                search.setPackage("com.google.android.youtube");
+                search.putExtra("query", query);
+                if (search.resolveActivity(getPackageManager()) != null) {
+                    startActivity(search);
+                    updateVoiceStatus("SEARCHING YOUTUBE · " + query.toUpperCase(Locale.ROOT));
+                    return;
+                }
+                Intent webSearch = new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://www.youtube.com/results?search_query="
+                                + android.net.Uri.encode(query)));
+                startActivity(webSearch);
+                updateVoiceStatus("OPENING YOUTUBE SEARCH");
+            } catch (Exception ex) {
+                speakCommandReply("I couldn't start that YouTube search, Boss. " + ex.getMessage());
+            }
+        }
+
+        private void startContactCallPicker(String requestedContact) {
+            try {
+                Intent pick = new Intent(Intent.ACTION_PICK,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+                startActivityForResult(pick, 733);
+                speakCommandReply("Please select " + requestedContact
+                        + " from your contacts. I'll show the number for your approval before opening the dialer.");
+            } catch (Exception ex) {
+                speakCommandReply("I couldn't open the contacts picker, Boss. " + ex.getMessage());
+            }
+        }
+
+        void handlePickedPhone(Intent data) {
+            if (data == null || data.getData() == null) {
+                showNexusMessage("CONTACT NOT SELECTED", "No contact number was selected.", "CLOSE");
+                return;
+            }
+            Cursor cursor = null;
+            try {
+                cursor = getContentResolver().query(data.getData(),
+                        new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                                android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME},
+                        null, null, null);
+                if (cursor == null || !cursor.moveToFirst()) {
+                    showNexusMessage("PHONE NUMBER UNAVAILABLE",
+                            "Android did not return a readable number for that contact.", "CLOSE");
+                    return;
+                }
+                String number = cursor.getString(0);
+                String name = cursor.getString(1);
+                if (number == null || number.trim().isEmpty()) {
+                    showNexusMessage("PHONE NUMBER UNAVAILABLE",
+                            "The selected contact has no phone number.", "CLOSE");
+                    return;
+                }
+                final String dialNumber = number;
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("CONFIRM CALL")
+                        .setMessage("Open the dialer for " + (name == null ? "this contact" : name)
+                                + " at " + dialNumber + "? NEXUS will not place the call automatically.")
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("OPEN DIALER", (dialog, which) -> {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_DIAL,
+                                        android.net.Uri.parse("tel:" + android.net.Uri.encode(dialNumber))));
+                            } catch (Exception ex) {
+                                showNexusMessage("DIALER ERROR", ex.getMessage(), "CLOSE");
+                            }
+                        }).show();
+            } catch (Exception ex) {
+                showNexusMessage("CONTACT ERROR", "Unable to read the selected phone number: "
+                        + ex.getMessage(), "CLOSE");
+            } finally {
+                if (cursor != null) cursor.close();
+            }
+        }
+
         private boolean launchInstalledApp(String requestedName) {
             String wanted = normaliseVoice(requestedName);
             if (wanted.isEmpty()) return false;
@@ -2088,6 +2184,18 @@ public class MainActivity extends Activity {
             }
         }
 
+        boolean isVoiceSessionActive() { return voiceSessionActive; }
+
+        void resumeVoiceSessionAfterExternalApp() {
+            if (voiceDialog == null || !voiceDialog.isShowing()) {
+                showVoiceControl();
+                return;
+            }
+            voiceSessionActive = true;
+            voiceStandby = false;
+            beginVoiceRecognition();
+        }
+
         @Override protected void onDetachedFromWindow() {
             stopVoiceSession();
             super.onDetachedFromWindow();
@@ -2152,6 +2260,9 @@ public class MainActivity extends Activity {
         if (requestCode == 732 && resultCode == RESULT_OK && nexusView != null) {
             nexusView.analyseCapturedImage(data);
         }
+        if (requestCode == 733 && resultCode == RESULT_OK && nexusView != null) {
+            nexusView.handlePickedPhone(data);
+        }
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
@@ -2174,9 +2285,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean resumeVoiceWhenForegrounded = false;
+
     @Override protected void onResume() {
         super.onResume();
         if (nexusView != null) {
+            if (resumeVoiceWhenForegrounded) {
+                resumeVoiceWhenForegrounded = false;
+                nexusView.resumeVoiceSessionAfterExternalApp();
+            }
             android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
             if (prefs.getBoolean("research_report_pending", false)) {
                 String report = prefs.getString("research_report", "NEXUS completed the research mission but no report was returned.");
@@ -2188,7 +2305,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onStop() {
-        if (nexusView != null) nexusView.pauseVoiceSession();
+        if (nexusView != null) {
+            resumeVoiceWhenForegrounded = nexusView.isVoiceSessionActive();
+            nexusView.pauseVoiceSession();
+        }
         super.onStop();
     }
 }
