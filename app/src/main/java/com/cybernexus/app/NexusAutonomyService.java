@@ -322,7 +322,7 @@ public final class NexusAutonomyService extends AccessibilityService {
             if (text != null) hint.append(text).append(' ');
             if (desc != null) hint.append(desc).append(' ');
             if (hintText != null) hint.append(hintText).append(' ');
-            if (id != null) hint.append(id.replace('_', ' ').replace('/', ' '));
+            if (id != null) hint.append(id.toString().replace('_', ' ').replace('/', ' '));
             String label = hint.toString().toLowerCase(Locale.ROOT);
             if (label.contains("search") || label.contains("query") || label.contains("find")
                     || label.contains("url") || label.contains("address")) return AccessibilityNodeInfo.obtain(node);
