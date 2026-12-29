@@ -2442,7 +2442,7 @@ public class MainActivity extends Activity {
                 int hour = Integer.parseInt(matcher.group(1));
                 int minute = matcher.group(2) != null ? Integer.parseInt(matcher.group(2))
                         : matcher.group(3) != null ? Integer.parseInt(matcher.group(3)) : 0;
-                String meridiem = matcher.group(3);
+                String meridiem = matcher.group(4);
                 if (minute > 59 || (meridiem != null && (hour < 1 || hour > 12))
                         || (meridiem == null && (hour < 0 || hour > 23))) {
                     speakCommandReply("That alarm time is invalid, Boss. Use 7 AM or 19:00, for example.");
