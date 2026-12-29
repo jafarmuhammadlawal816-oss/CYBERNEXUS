@@ -69,8 +69,13 @@ public final class NexusAutonomyService extends AccessibilityService {
             StringBuilder visible = new StringBuilder();
             collectVisibleText(root, visible, 0);
             lastScreenSummary = visible.toString();
+            StringBuilder structured = new StringBuilder();
+            collectScreenContext(root, structured, 0);
+            String packageName = root.getPackageName() == null ? "" : root.getPackageName().toString();
             getSharedPreferences("nexus", MODE_PRIVATE).edit()
                     .putString("autonomy_screen_summary", lastScreenSummary)
+                    .putString("autonomy_screen_context", structured.toString())
+                    .putString("autonomy_screen_package", packageName)
                     .putLong("autonomy_screen_updated", System.currentTimeMillis()).apply();
             handlePlayStoreInstallScreen(root, lastScreenSummary);
         } finally {
@@ -249,6 +254,40 @@ public final class NexusAutonomyService extends AccessibilityService {
             if (moved) return true;
         }
         return false;
+    }
+
+    private void collectScreenContext(AccessibilityNodeInfo node, StringBuilder out, int depth) {
+        if (node == null || depth > 28 || out.length() >= 5500) return;
+        if (node.isVisibleToUser()) {
+            boolean password = node.isPassword();
+            boolean editable = node.isEditable();
+            CharSequence rawText = node.getText();
+            CharSequence rawDescription = node.getContentDescription();
+            String label = !password && !editable && rawText != null ? rawText.toString().trim() : "";
+            String description = rawDescription == null ? "" : rawDescription.toString().trim();
+            boolean clickable = node.isClickable();
+            boolean scrollable = node.isScrollable();
+            if (!label.isEmpty() || !description.isEmpty() || clickable || scrollable || editable) {
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                node.getBoundsInScreen(bounds);
+                String kind = node.getClassName() == null ? "element" : node.getClassName().toString();
+                int dot = kind.lastIndexOf('.');
+                if (dot >= 0) kind = kind.substring(dot + 1);
+                out.append("- ").append(kind);
+                if (!label.isEmpty()) out.append(" text=\"").append(label).append("\"");
+                if (!description.isEmpty()) out.append(" description=\"").append(description).append("\"");
+                if (editable) out.append(" [editable field; entered text withheld]");
+                if (clickable) out.append(" [clickable]");
+                if (scrollable) out.append(" [scrollable]");
+                out.append(" bounds=").append(bounds.flattenToString()).append('\n');
+            }
+        }
+        for (int i = 0; i < node.getChildCount() && out.length() < 5500; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            collectScreenContext(child, out, depth + 1);
+            child.recycle();
+        }
     }
 
     private void collectVisibleText(AccessibilityNodeInfo node, StringBuilder out, int depth) {
