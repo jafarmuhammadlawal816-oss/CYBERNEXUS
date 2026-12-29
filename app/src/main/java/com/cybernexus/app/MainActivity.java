@@ -21,6 +21,12 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.LinkProperties;
 import android.media.MediaPlayer;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
+import android.util.DisplayMetrics;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.ByteArrayOutputStream;
@@ -73,6 +79,11 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
     private NexusView nexusView;
+    private static final int SCREEN_CAPTURE_REQUEST = 733;
+    private MediaProjection screenProjection;
+    private VirtualDisplay screenVirtualDisplay;
+    private ImageReader screenImageReader;
+    private final Handler screenCaptureHandler = new Handler(Looper.getMainLooper());
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -1285,17 +1296,92 @@ public class MainActivity extends Activity {
         }
 
         void analyseCapturedImage(Intent data) {
-            if (data == null || data.getExtras() == null) {
-                showNexusMessage("NO IMAGE CAPTURED", "The camera did not return an image. Please try again.", "CLOSE");
+            if (data == null || data.getExtras() == null || !(data.getExtras().get("data") instanceof Bitmap)) {
+                showNexusMessage("NO IMAGE CAPTURED", "The camera did not return a readable image. Please try again.", "CLOSE");
                 return;
             }
-            Object value = data.getExtras().get("data");
-            if (!(value instanceof Bitmap)) {
-                showNexusMessage("IMAGE UNAVAILABLE", "The camera returned no readable preview image.", "CLOSE");
+            analyseVisionBitmap((Bitmap) data.getExtras().get("data"),
+                    "Describe the visible objects, scene and any readable text. Be specific, distinguish observations from guesses, and do not identify people.");
+        }
+
+        private String pendingScreenQuestion = "Describe this screen and identify its visible controls.";
+
+        private void startScreenCapture(String question) {
+            if (visionBusy) {
+                showNexusMessage("NEXUS VISION", "NEXUS is still analysing the previous image.", "CLOSE");
                 return;
             }
-            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) return;
-            Bitmap original = (Bitmap) value;
+            if (aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+                showNexusMessage("VISION LINK OFFLINE", "Connect the Cloudflare Worker before using live screen awareness.", "CLOSE");
+                return;
+            }
+            try {
+                MediaProjectionManager manager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                if (manager == null) throw new Exception("Android screen-capture service is unavailable.");
+                pendingScreenQuestion = question == null || question.trim().isEmpty()
+                        ? "Describe this screen and identify its visible controls." : question.trim();
+                startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_CAPTURE_REQUEST);
+            } catch (Exception ex) {
+                showNexusMessage("SCREEN CAPTURE UNAVAILABLE",
+                        ex.getMessage() == null ? "Android could not start screen capture." : ex.getMessage(), "CLOSE");
+            }
+        }
+
+        private void captureApprovedScreen(int resultCode, Intent data) {
+            try {
+                MediaProjectionManager manager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                screenProjection = manager.getMediaProjection(resultCode, data);
+                if (screenProjection == null) throw new Exception("Android did not grant screen-capture access.");
+                DisplayMetrics metrics = new DisplayMetrics();
+                getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+                final int width = Math.max(1, metrics.widthPixels);
+                final int height = Math.max(1, metrics.heightPixels);
+                screenImageReader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 2);
+                screenVirtualDisplay = screenProjection.createVirtualDisplay("NEXUS-Screen-Awareness",
+                        width, height, metrics.densityDpi,
+                        android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        screenImageReader.getSurface(), null, screenCaptureHandler);
+                screenCaptureHandler.postDelayed(() -> {
+                    Image image = null;
+                    Bitmap bitmap = null;
+                    try {
+                        image = screenImageReader == null ? null : screenImageReader.acquireLatestImage();
+                        if (image == null) throw new Exception("Android did not provide a screen frame. Please try again.");
+                        Image.Plane plane = image.getPlanes()[0];
+                        java.nio.ByteBuffer buffer = plane.getBuffer();
+                        int pixelStride = plane.getPixelStride();
+                        int rowPadding = plane.getRowStride() - pixelStride * width;
+                        Bitmap padded = Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888);
+                        padded.copyPixelsFromBuffer(buffer);
+                        bitmap = Bitmap.createBitmap(padded, 0, 0, width, height);
+                        padded.recycle();
+                    } catch (Exception ex) {
+                        final String error = ex.getMessage() == null ? "Unable to read the screen frame." : ex.getMessage();
+                        showNexusMessage("SCREEN CAPTURE FAILED", error, "CLOSE");
+                    } finally {
+                        if (image != null) image.close();
+                        releaseScreenProjection();
+                    }
+                    if (bitmap != null) analyseVisionBitmap(bitmap, pendingScreenQuestion);
+                }, 500);
+            } catch (Exception ex) {
+                releaseScreenProjection();
+                showNexusMessage("SCREEN CAPTURE FAILED",
+                        ex.getMessage() == null ? "Unable to capture the screen." : ex.getMessage(), "CLOSE");
+            }
+        }
+
+        private void releaseScreenProjection() {
+            if (screenVirtualDisplay != null) { screenVirtualDisplay.release(); screenVirtualDisplay = null; }
+            if (screenImageReader != null) { screenImageReader.close(); screenImageReader = null; }
+            if (screenProjection != null) { screenProjection.stop(); screenProjection = null; }
+        }
+
+        private void analyseVisionBitmap(Bitmap original, String question) {
+            if (original == null || aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+                if (original != null) original.recycle();
+                return;
+            }
             Bitmap scaled = original;
             try {
                 int maxSide = Math.max(original.getWidth(), original.getHeight());
@@ -1306,15 +1392,16 @@ public class MainActivity extends Activity {
                             Math.max(1, Math.round(original.getHeight() * scale)), true);
                 }
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                scaled.compress(Bitmap.CompressFormat.JPEG, 82, bytes);
+                scaled.compress(Bitmap.CompressFormat.JPEG, 76, bytes);
                 String imageBase64 = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
                 if (scaled != original) scaled.recycle();
                 original.recycle();
                 visionBusy = true;
-                aiStatus = "NEXUS VISION · ANALYSING IMAGE";
-                aiReply = "Examining the captured image…";
+                aiStatus = "NEXUS VISION · ANALYSING SCREEN";
+                aiReply = "Examining the approved screen capture…";
                 invalidate();
                 final String encodedImage = imageBase64;
+                final String visionQuestion = question;
                 aiExecutor.execute(() -> {
                     HttpURLConnection connection = null;
                     try {
@@ -1326,7 +1413,8 @@ public class MainActivity extends Activity {
                         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                         JSONObject payload = new JSONObject()
                                 .put("image", encodedImage)
-                                .put("question", "Describe the visible objects, scene and any readable text. Be specific, distinguish observations from guesses, and do not identify people.");
+                                .put("question", visionQuestion == null || visionQuestion.trim().isEmpty()
+                                        ? "Describe this screen and identify its visible controls." : visionQuestion);
                         try (OutputStream out = connection.getOutputStream()) {
                             out.write(payload.toString().getBytes("UTF-8"));
                         }
@@ -1344,17 +1432,17 @@ public class MainActivity extends Activity {
                         String reply = result.optString("reply", "I could not interpret that image.");
                         runOnUiThread(() -> {
                             visionBusy = false;
-                            aiStatus = "VISION ANALYSIS COMPLETE · VOICE READY";
+                            aiStatus = "SCREEN ANALYSIS COMPLETE · VOICE READY";
                             aiReply = reply;
                             invalidate();
-                            showNexusMessage("NEXUS VISION ANALYSIS", reply, "CONTINUE");
+                            showNexusMessage("NEXUS SCREEN ANALYSIS", reply, "CONTINUE");
                             speakReply(reply);
                         });
                     } catch (Exception ex) {
                         runOnUiThread(() -> {
                             visionBusy = false;
-                            aiStatus = "VISION ANALYSIS FAILED";
-                            aiReply = ex.getMessage() == null ? "Unable to analyse this image." : ex.getMessage();
+                            aiStatus = "SCREEN ANALYSIS FAILED";
+                            aiReply = ex.getMessage() == null ? "Unable to analyse the screen." : ex.getMessage();
                             invalidate();
                             showNexusMessage("VISION LINK ERROR", aiReply, "CLOSE");
                         });
@@ -1364,6 +1452,8 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception ex) {
                 visionBusy = false;
+                if (scaled != original && !scaled.isRecycled()) scaled.recycle();
+                if (!original.isRecycled()) original.recycle();
                 showNexusMessage("IMAGE PROCESSING ERROR", ex.getMessage() == null ? "Unable to prepare the captured image." : ex.getMessage(), "CLOSE");
             }
         }
@@ -1396,6 +1486,19 @@ public class MainActivity extends Activity {
 
         private void sendAiMessage(String message) {
             String nativeCommand = normaliseVoice(message);
+            if (nativeCommand.contains("what can you see on my screen")
+                    || nativeCommand.contains("what do you see on my screen")
+                    || nativeCommand.contains("look at my screen")
+                    || nativeCommand.contains("analyse my screen")
+                    || nativeCommand.contains("analyze my screen")
+                    || nativeCommand.contains("describe my screen")
+                    || nativeCommand.contains("where is the search bar")
+                    || nativeCommand.contains("find the search bar")
+                    || nativeCommand.contains("identify the buttons on this screen")
+                    || nativeCommand.contains("what is on my screen")) {
+                startScreenCapture(message);
+                return;
+            }
             if (nativeCommand.startsWith("install ") || nativeCommand.startsWith("install app ")
                     || nativeCommand.startsWith("download ") || nativeCommand.startsWith("get app ")
                     || nativeCommand.startsWith("nexus call ") || nativeCommand.startsWith("call ")
@@ -2547,6 +2650,14 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 732 && resultCode == RESULT_OK && nexusView != null) {
             nexusView.analyseCapturedImage(data);
+        }
+        if (requestCode == SCREEN_CAPTURE_REQUEST && nexusView != null) {
+            if (resultCode == RESULT_OK && data != null) {
+                nexusView.captureApprovedScreen(resultCode, data);
+            } else {
+                nexusView.showNexusMessage("SCREEN SHARING NOT STARTED",
+                        "Boss, Android screen capture was not approved. NEXUS did not capture anything.", "CLOSE");
+            }
         }
     }
 
