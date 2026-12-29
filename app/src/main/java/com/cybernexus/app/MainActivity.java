@@ -2063,7 +2063,7 @@ public class MainActivity extends Activity {
             try {
                 Intent pick = new Intent(Intent.ACTION_PICK,
                         android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
-                startActivityForResult(pick, 733);
+                MainActivity.this.startActivityForResult(pick, 733);
                 speakCommandReply("Please select " + requestedContact
                         + " from your contacts. I'll show the number for your approval before opening the dialer.");
             } catch (Exception ex) {
@@ -2103,7 +2103,7 @@ public class MainActivity extends Activity {
                         .setPositiveButton("OPEN DIALER", (dialog, which) -> {
                             try {
                                 startActivity(new Intent(Intent.ACTION_DIAL,
-                                        android.net.Uri.parse("tel:" + android.net.Uri.encode(dialNumber))));
+                                        android.net.Uri.fromParts("tel", dialNumber, null)));
                             } catch (Exception ex) {
                                 showNexusMessage("DIALER ERROR", ex.getMessage(), "CLOSE");
                             }
