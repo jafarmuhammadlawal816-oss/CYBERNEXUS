@@ -19,6 +19,12 @@ public final class NexusAutonomyService extends AccessibilityService {
     public static final String ACTION_BACK = "com.cybernexus.app.AUTONOMY_BACK";
     public static final String EXTRA_VALUE = "value";
     private String lastScreenSummary = "";
+    private static final String PLAY_STORE_PACKAGE = "com.android.vending";
+    private static final String PREF_PLAY_INSTALL_ACTIVE = "play_install_active";
+    private static final String PREF_PLAY_INSTALL_APP = "play_install_app";
+    private static final String PREF_PLAY_INSTALL_STAGE = "play_install_stage";
+    private static final String PREF_PLAY_INSTALL_STATUS = "play_install_status";
+    private long lastPlayActionAt = 0;
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
@@ -31,6 +37,7 @@ public final class NexusAutonomyService extends AccessibilityService {
             getSharedPreferences("nexus", MODE_PRIVATE).edit()
                     .putString("autonomy_screen_summary", lastScreenSummary)
                     .putLong("autonomy_screen_updated", System.currentTimeMillis()).apply();
+            handlePlayStoreInstallScreen(root, lastScreenSummary);
         } finally {
             root.recycle();
         }
@@ -46,6 +53,76 @@ public final class NexusAutonomyService extends AccessibilityService {
         else if (ACTION_SCROLL.equals(action)) scroll(value);
         else if (ACTION_BACK.equals(action)) performGlobalAction(GLOBAL_ACTION_BACK);
         return START_NOT_STICKY;
+    }
+
+    private void handlePlayStoreInstallScreen(AccessibilityNodeInfo root, String visibleText) {
+        android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
+        if (!prefs.getBoolean(PREF_PLAY_INSTALL_ACTIVE, false)) return;
+        if (!PLAY_STORE_PACKAGE.equals(root.getPackageName() == null ? "" : root.getPackageName().toString())) return;
+        String lower = visibleText == null ? "" : visibleText.toLowerCase(Locale.ROOT);
+        String app = prefs.getString(PREF_PLAY_INSTALL_APP, "");
+        String stage = prefs.getString(PREF_PLAY_INSTALL_STAGE, "SEARCH");
+        long now = System.currentTimeMillis();
+        if (now - lastPlayActionAt < 1800) return;
+
+        if ("SEARCH".equals(stage)) {
+            if (!app.isEmpty() && lower.contains(app.toLowerCase(Locale.ROOT))
+                    && tapExactOrContains(root, app, 0)) {
+                lastPlayActionAt = now;
+                prefs.edit().putString(PREF_PLAY_INSTALL_STAGE, "LISTING")
+                        .putString(PREF_PLAY_INSTALL_STATUS, "Opening matching app listing").apply();
+            }
+            return;
+        }
+        if ("LISTING".equals(stage)) {
+            if (lower.matches("(?s).*\\b(open|uninstall)\\b.*")) {
+                prefs.edit().putBoolean(PREF_PLAY_INSTALL_ACTIVE, false)
+                        .putString(PREF_PLAY_INSTALL_STAGE, "DONE")
+                        .putString(PREF_PLAY_INSTALL_STATUS, "App already appears installed").apply();
+                return;
+            }
+            if (lower.contains("install") && tapExactOrContains(root, "Install", 0)) {
+                lastPlayActionAt = now;
+                prefs.edit().putString(PREF_PLAY_INSTALL_STAGE, "DOWNLOADING")
+                        .putString(PREF_PLAY_INSTALL_STATUS, "Install tapped; waiting for Google Play").apply();
+            }
+            return;
+        }
+        if ("DOWNLOADING".equals(stage)) {
+            if (lower.matches("(?s).*\\b(open|uninstall)\\b.*")) {
+                prefs.edit().putBoolean(PREF_PLAY_INSTALL_ACTIVE, false)
+                        .putString(PREF_PLAY_INSTALL_STAGE, "DONE")
+                        .putString(PREF_PLAY_INSTALL_STATUS, "Installation complete").apply();
+            } else if (lower.contains("pending") || lower.contains("installing")
+                    || lower.contains("downloading") || lower.contains("waiting")) {
+                prefs.edit().putString(PREF_PLAY_INSTALL_STATUS, "Google Play is processing the installation").apply();
+            }
+        }
+    }
+
+    private boolean tapExactOrContains(AccessibilityNodeInfo node, String target, int depth) {
+        if (node == null || depth > 35) return false;
+        String wanted = target.toLowerCase(Locale.ROOT);
+        CharSequence text = node.getText();
+        CharSequence desc = node.getContentDescription();
+        String label = text == null ? "" : text.toString().toLowerCase(Locale.ROOT);
+        String description = desc == null ? "" : desc.toString().toLowerCase(Locale.ROOT);
+        boolean match = label.equals(wanted) || description.equals(wanted);
+        if (match && node.isVisibleToUser()) {
+            AccessibilityNodeInfo current = node;
+            for (int i = 0; i < 5 && current != null; i++) {
+                if (current.isClickable() && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                current = current.getParent();
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            boolean done = tapExactOrContains(child, target, depth + 1);
+            child.recycle();
+            if (done) return true;
+        }
+        return false;
     }
 
     private void openApp(String packageName) {
