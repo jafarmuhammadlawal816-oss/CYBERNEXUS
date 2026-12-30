@@ -2515,6 +2515,12 @@ public class MainActivity extends Activity {
             }
         }
 
+        private void openNexusWorldMapLayer(String layer) {
+            Intent intent = new Intent(MainActivity.this, NexusWorldMapActivity.class);
+            intent.putExtra(NexusWorldMapActivity.EXTRA_LAYER, layer);
+            startActivity(intent);
+        }
+
         private void handleWorldMapVoiceCommand(String value) {
             String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long can i travel from ", "drive from ", "route from "};
             for (String prefix : prefixes) {
@@ -2532,6 +2538,15 @@ public class MainActivity extends Activity {
             if (value.equals("show it for me on map") || value.equals("show it on the map") || value.equals("show the route on map") || value.equals("display route on map") || value.equals("map it") || value.equals("show route")) {
                 android.content.SharedPreferences prefs = getSharedPreferences("nexus_world", MODE_PRIVATE);
                 openNexusWorldMap(prefs.getString("last_origin", ""), prefs.getString("last_destination", ""), "");
+                return;
+            }
+            if (value.equals("open satellite map") || value.equals("switch to satellite view")
+                    || value.equals("show satellite view") || value.equals("activate satellite imagery")) {
+                openNexusWorldMapLayer("satellite");
+                return;
+            }
+            if (value.equals("show terrain map") || value.equals("switch to terrain view")) {
+                openNexusWorldMapLayer("terrain");
                 return;
             }
             if (value.startsWith("show ") && value.endsWith(" on map") && value.length() > 13) {
@@ -2707,7 +2722,10 @@ public class MainActivity extends Activity {
                     || (command.startsWith("show ") && command.endsWith(" on map"))
                     || command.equals("open world map") || command.equals("open nexus world")
                     || command.equals("show world map") || command.equals("open global map")
-                    || command.equals("open satellite map") || command.equals("show satellite map")) {
+                    || command.equals("open satellite map") || command.equals("show satellite map")
+                    || command.equals("switch to satellite view") || command.equals("show satellite view")
+                    || command.equals("activate satellite imagery") || command.equals("show terrain map")
+                    || command.equals("switch to terrain view")) {
                 handleWorldMapVoiceCommand(command);
                 return;
             }
