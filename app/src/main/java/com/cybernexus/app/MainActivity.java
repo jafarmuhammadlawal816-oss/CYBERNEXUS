@@ -2917,14 +2917,38 @@ public class MainActivity extends Activity {
 
         private void placeCallNow(String number, String contactName) {
             try {
-                Intent call = new Intent(Intent.ACTION_CALL,
-                        android.net.Uri.fromParts("tel", number, null));
-                startActivity(call);
-                updateVoiceStatus("CALLING · " + contactName.toUpperCase(Locale.ROOT));
+                if (number == null || number.trim().isEmpty()) {
+                    speakCommandReply("Boss, that contact has no usable phone number. I did not start a call.");
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                    pendingCallNumber = number;
+                    pendingContactName = contactName;
+                    requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, 736);
+                    speakCommandReply("Boss, allow phone-call permission once. Then I'll call "
+                            + contactName + " directly.");
+                    return;
+                }
+
+                android.net.Uri phoneUri = android.net.Uri.fromParts("tel", number.trim(), null);
+                android.telecom.TelecomManager telecom =
+                        (android.telecom.TelecomManager) getSystemService(Context.TELECOM_SERVICE);
+                if (telecom != null) {
+                    // TelecomManager.placeCall requests an actual outgoing call through
+                    // Android Telecom; it does not intentionally open a prefilled dial pad.
+                    telecom.placeCall(phoneUri, new android.os.Bundle());
+                } else {
+                    // Compatibility fallback still requests ACTION_CALL, never ACTION_DIAL.
+                    Intent call = new Intent(Intent.ACTION_CALL, phoneUri);
+                    startActivity(call);
+                }
+                updateVoiceStatus("PLACING CALL · " + contactName.toUpperCase(Locale.ROOT));
+                speakReply("Calling " + contactName + " now, Boss.");
             } catch (SecurityException ex) {
-                speakCommandReply("Android denied the call permission, Boss. Please check the phone permission.");
+                speakCommandReply("Android blocked the direct call, Boss. Check that CYBERNEXUS has Phone permission enabled in Android settings.");
             } catch (Exception ex) {
-                speakCommandReply("I couldn't place that call, Boss. " + ex.getMessage());
+                speakCommandReply("I couldn't place the call to " + contactName + ", Boss. "
+                        + (ex.getMessage() == null ? "Android did not accept the call request." : ex.getMessage()));
             }
         }
 
