@@ -172,4 +172,125 @@ final class RedTeamEngine {
         out.append("STATUS: SELF-AUDIT COMPLETED");
         return out.toString();
     }
+
+    /**
+     * Read-only web baseline for a primary HTTPS URL and an explicit hostname allowlist.
+     * Does not crawl, submit forms, authenticate, fuzz, exploit, or follow redirects.
+     */
+    static String runWebsiteScope(String primaryUrl, List<String> approvedHosts) throws Exception {
+        URI primary = new URI(primaryUrl);
+        if (!"https".equalsIgnoreCase(primary.getScheme()) || primary.getHost() == null
+                || primary.getUserInfo() != null || primary.getRawQuery() != null
+                || primary.getRawFragment() != null) {
+            throw new IllegalArgumentException("Primary target must be a clean HTTPS URL.");
+        }
+        if (approvedHosts == null || approvedHosts.isEmpty() || approvedHosts.size() > 21) {
+            throw new IllegalArgumentException("Provide the primary host and no more than 20 explicitly approved additional hosts.");
+        }
+        String primaryHost = primary.getHost().toLowerCase(Locale.ROOT);
+        StringBuilder report = new StringBuilder();
+        report.append("ENGAGEMENT: WEB-PT-001\\n");
+        report.append("METHOD: Bounded, read-only website configuration baseline\\n");
+        report.append("PRIMARY TARGET: ").append(primary.toString()).append("\\n");
+        report.append("HOSTS IN ALLOWLIST: ").append(approvedHosts.size()).append("\\n");
+        report.append("SCOPE CONTROL: Only exact hostnames entered by the operator are contacted. No subdomain discovery.\\n");
+        int completed = 0;
+        for (String rawHost : approvedHosts) {
+            String host = rawHost == null ? "" : rawHost.trim().toLowerCase(Locale.ROOT);
+            if (host.isEmpty()) continue;
+            if (host.contains("://") || host.contains("/") || host.contains("*") || host.contains("@")
+                    || host.contains(" ") || host.length() > 253 || host.contains(":")) {
+                report.append("\\n[SKIPPED] Invalid hostname scope entry: ").append(host).append("\\n");
+                continue;
+            }
+            report.append("\\n==================================================\\n");
+            report.append("HOST: ").append(host).append("\\n");
+            try {
+                InetAddress[] addresses = InetAddress.getAllByName(host);
+                report.append("DNS: ");
+                for (int i=0; i<addresses.length && i<8; i++) {
+                    if (i>0) report.append(", ");
+                    report.append(addresses[i].getHostAddress());
+                }
+                report.append("\\n");
+                URL root = new URL("https://" + host + "/");
+                HttpsURLConnection connection = (HttpsURLConnection) root.openConnection();
+                connection.setRequestMethod("HEAD");
+                connection.setConnectTimeout(6000);
+                connection.setReadTimeout(6000);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", "CYBERNEXUS-Authorized-Security-Review/1.0");
+                try {
+                    int status = connection.getResponseCode();
+                    report.append("HTTPS HEAD STATUS: ").append(status).append("\\n");
+                    report.append("TLS CIPHER: ").append(connection.getCipherSuite()).append("\\n");
+                    Certificate[] chain = connection.getServerCertificates();
+                    if (chain.length > 0 && chain[0] instanceof X509Certificate) {
+                        X509Certificate cert = (X509Certificate) chain[0];
+                        long days = (cert.getNotAfter().getTime()-System.currentTimeMillis())/86400000L;
+                        report.append("CERTIFICATE SUBJECT: ").append(cert.getSubjectX500Principal()).append("\\n");
+                        report.append("CERTIFICATE ISSUER: ").append(cert.getIssuerX500Principal()).append("\\n");
+                        report.append("CERTIFICATE EXPIRES: ").append(new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(cert.getNotAfter()))
+                                .append(" (").append(days).append(" days remaining)\\n");
+                        if (days < 0) report.append("[HIGH] Certificate expired.\\n");
+                        else if (days <= 30) report.append("[MEDIUM] Certificate expires within 30 days.\\n");
+                    }
+                    String[] headers = {"Strict-Transport-Security","Content-Security-Policy",
+                            "X-Content-Type-Options","X-Frame-Options","Referrer-Policy","Permissions-Policy"};
+                    report.append("SECURITY HEADERS:\\n");
+                    for (String name : headers) {
+                        String value = connection.getHeaderField(name);
+                        report.append(value == null || value.trim().isEmpty() ? "[NOT OBSERVED] " : "[PRESENT] ")
+                                .append(name);
+                        if (value != null && !value.trim().isEmpty()) report.append(": ").append(value.length()>180?value.substring(0,177)+"...":value);
+                        report.append("\\n");
+                    }
+                    String location = connection.getHeaderField("Location");
+                    if (status >= 300 && status < 400 && location != null) {
+                        report.append("REDIRECT LOCATION (NOT FOLLOWED): ").append(location).append("\\n");
+                    }
+                } finally {
+                    connection.disconnect();
+                }
+                String[] publicFiles = {"/robots.txt","/security.txt","/.well-known/security.txt","/sitemap.xml"};
+                report.append("PUBLIC DISCOVERY FILES (GET, max 4 KB each):\\n");
+                for (String path : publicFiles) {
+                    HttpURLConnection fileConnection = (HttpURLConnection) new URL("https://" + host + path).openConnection();
+                    fileConnection.setRequestMethod("GET");
+                    fileConnection.setConnectTimeout(4000);
+                    fileConnection.setReadTimeout(4000);
+                    fileConnection.setInstanceFollowRedirects(false);
+                    fileConnection.setRequestProperty("User-Agent", "CYBERNEXUS-Authorized-Security-Review/1.0");
+                    try {
+                        int status = fileConnection.getResponseCode();
+                        report.append(path).append(" -> HTTP ").append(status);
+                        if (status == 200) {
+                            java.io.InputStream input = fileConnection.getInputStream();
+                            byte[] buffer = new byte[1024];
+                            int total = 0, read;
+                            while (total < 4096 && (read=input.read(buffer,0,Math.min(buffer.length,4096-total)))>0) total += read;
+                            input.close();
+                            report.append(", readable response ").append(total).append(" bytes");
+                        }
+                        report.append("\\n");
+                    } catch (Exception fileError) {
+                        report.append(path).append(" -> not retrieved (").append(fileError.getClass().getSimpleName()).append(")\\n");
+                    } finally {
+                        fileConnection.disconnect();
+                    }
+                }
+                completed++;
+            } catch (Exception hostError) {
+                report.append("HOST CHECK FAILED: ").append(hostError.getClass().getSimpleName())
+                        .append(": ").append(hostError.getMessage()==null?"no detail":hostError.getMessage()).append("\\n");
+            }
+        }
+        report.append("\\n==================================================\\n");
+        report.append("HOSTS COMPLETED: ").append(completed).append(" / ").append(approvedHosts.size()).append("\\n");
+        report.append("NOT AUTOMATED: Login/MFA, password reset, session lifecycle, role and object authorisation, business logic, authenticated API tests, injection/XSS validation, file-upload tests and exploit validation. These require approved test accounts, human-led test cases and a separately verified safe test workflow.\\n");
+        report.append("LIMITATIONS: Missing headers are review items, not automatically confirmed vulnerabilities. A reachable endpoint or public file is not itself a vulnerability. No crawling or endpoint brute force was performed.\\n");
+        report.append("SAFETY: No credentials, form submissions, exploit payloads, fuzzing, destructive actions, denial-of-service tests or third-party host discovery. Redirects were not followed.\\n");
+        report.append("STATUS: READ-ONLY BASELINE COMPLETED");
+        return report.toString();
+    }
 }
