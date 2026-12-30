@@ -107,6 +107,8 @@ public class MainActivity extends Activity {
         private final Handler voiceHandler = new Handler(Looper.getMainLooper());
         private AlertDialog voiceDialog;
         private AlertDialog researchReportDialog;
+        private EditText academyQuestionInput;
+        private static final int ACADEMY_VOICE_REQUEST = 738;
         private TextView voiceStatusView;
         private boolean voiceSessionActive = false;
         private boolean voiceStandby = false;
@@ -1670,21 +1672,42 @@ public class MainActivity extends Activity {
             content.setOrientation(LinearLayout.VERTICAL);
             int pad=(int)d(14);
             content.setPadding(pad,pad,pad,pad);
-            TextView answer=nexusLabel("NEXUS is preparing your lesson…",13,Color.WHITE,false);
+            TextView answer=nexusLabel("NEXUS is preparing your lesson…",13,Color.rgb(24,24,28),false);
             answer.setPadding(0,0,0,(int)d(12));
             ScrollView answerScroll=new ScrollView(MainActivity.this);
             answerScroll.addView(answer,new ScrollView.LayoutParams(-1,-2));
             LinearLayout.LayoutParams answerParams=new LinearLayout.LayoutParams(-1,0,1f);
             content.addView(answerScroll,answerParams);
             EditText question=new EditText(MainActivity.this);
+            academyQuestionInput=question;
             question.setText(starterQuestion);
             question.setHint("Ask your Academy tutor a question…");
-            question.setTextColor(Color.WHITE);
-            question.setHintTextColor(Color.LTGRAY);
+            question.setTextColor(Color.rgb(24,24,28));
+            question.setHintTextColor(Color.DKGRAY);
+            question.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(150,22,48)));
             question.setMinLines(2);
             question.setMaxLines(4);
             question.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
             content.addView(question,new LinearLayout.LayoutParams(-1,-2));
+            Button voiceAsk=new Button(MainActivity.this);
+            voiceAsk.setText("ASK BY VOICE");
+            voiceAsk.setAllCaps(false);
+            voiceAsk.setTextColor(Color.rgb(105,18,38));
+            LinearLayout.LayoutParams voiceParams=new LinearLayout.LayoutParams(-1,(int)d(44));
+            voiceParams.topMargin=(int)d(6);
+            content.addView(voiceAsk,voiceParams);
+            voiceAsk.setOnClickListener(v->{
+                if(!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)){
+                    answer.setText("Voice input is unavailable on this device. You can still type your question.");
+                    return;
+                }
+                Intent voiceIntent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                voiceIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                voiceIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,Locale.getDefault());
+                voiceIntent.putExtra(RecognizerIntent.EXTRA_PROMPT,"Ask your NEXUS Academy tutor");
+                try{startActivityForResult(voiceIntent,ACADEMY_VOICE_REQUEST);}
+                catch(Exception ex){answer.setText("Could not start voice input: "+ex.getMessage());}
+            });
             Button ask=new Button(MainActivity.this);
             ask.setText("ASK NEXUS AI");
             ask.setAllCaps(false);
