@@ -1318,6 +1318,7 @@ public class MainActivity extends Activity {
                 if((status.equals("PASS")||status.equals("FAIL"))&&notes.isEmpty()){showNexusMessage("EVIDENCE REQUIRED","PASS or FAIL requires observed evidence. Otherwise select NEEDS REVIEW or NOT TESTED.","CLOSE");return;}
                 prefs.edit().putString("guided_"+id,status).putString("guided_evidence_"+id,notes).apply();
                 showNexusMessage("TEST RESULT SAVED",id+" — "+name+"\nStatus: "+status+"\nOperator-recorded; not an automated NEXUS test.","CLOSE");
+                speakReply("Boss, the operator recorded "+status+" for "+id+", "+name+". This is a manually recorded result, not an automated NEXUS test.");
             }).show();
         }
 
@@ -1438,8 +1439,34 @@ public class MainActivity extends Activity {
                     redTeamBusy=false; redTeamResult=completed; invalidate();
                     if(progress.isShowing())progress.dismiss();
                     showNexusMessage("NEXUS RED TEAM BASELINE REPORT",completed,"CLOSE");
+                    speakReply(buildRedTeamVoiceSummary(completed));
                 });
             });
+        }
+
+        private String buildRedTeamVoiceSummary(String report) {
+            if(report==null || report.trim().isEmpty()) return "Boss, the assessment returned no report.";
+            StringBuilder spoken=new StringBuilder("Boss, the read-only website baseline has finished. ");
+            String[] lines=report.split("\\n");
+            int completed=-1,total=-1,notObserved=0,expired=0;
+            String target="";
+            for(String raw:lines) {
+                String line=raw.trim();
+                if(line.startsWith("PRIMARY TARGET:")) target=line.substring("PRIMARY TARGET:".length()).trim();
+                if(line.startsWith("HOSTS COMPLETED:")) {
+                    java.util.regex.Matcher m=java.util.regex.Pattern.compile("(\\d+)\\s*/\\s*(\\d+)").matcher(line);
+                    if(m.find()){completed=Integer.parseInt(m.group(1));total=Integer.parseInt(m.group(2));}
+                }
+                if(line.startsWith("[NOT OBSERVED]")) notObserved++;
+                if(line.contains("Certificate expired.")) expired++;
+            }
+            if(!target.isEmpty()) spoken.append("Target ").append(target).append(". ");
+            if(completed>=0) spoken.append(completed).append(" of ").append(total).append(" approved hosts completed. ");
+            if(expired>0) spoken.append(expired).append(" expired certificate warnings were found. ");
+            else spoken.append("No expired certificate warning was reported. ");
+            spoken.append(notObserved).append(" security header entries were not observed and need manual review. ");
+            spoken.append("This was a read-only baseline, not a penetration test. The full report is on screen.");
+            return spoken.toString();
         }
 
         private void showLesson(int index) {
