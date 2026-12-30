@@ -1281,34 +1281,41 @@ public class MainActivity extends Activity {
         private void showRedTeamEngagementReport() {
             android.content.SharedPreferences prefs=getSharedPreferences("nexus_red_team",MODE_PRIVATE);
             StringBuilder out=new StringBuilder();
-            out.append("CYBERNEXUS RED TEAM — WEB SECURITY ASSESSMENT REPORT\\n");
-            out.append("Engagement: ").append(prefs.getString("engagement_id","WEB-PT-001")).append("\\n");
-            out.append("Primary target: ").append(prefs.getString("primary_target","Not configured")).append("\\n");
-            out.append("Approved subdomains: ").append(prefs.getString("approved_hosts","None recorded")).append("\\n");
-            out.append("Approved API hosts: ").append(prefs.getString("approved_apis","None recorded")).append("\\n");
-            out.append("Environment: ").append(prefs.getBoolean("production",true)?"Production":"Not confirmed").append("\\n");
-            out.append("Written authorisation confirmed in app: ").append(prefs.getBoolean("authorization_confirmed",false)?"Yes":"No").append("\\n");
-            out.append("Test accounts available: ").append(prefs.getBoolean("test_accounts",false)?"Yes":"Not confirmed").append("\\n");
-            out.append("Generated: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date())).append("\\n\\n");
-            out.append("EXECUTIVE SUMMARY\\n");
-            out.append("This report is an engagement record. It does not imply that all listed test areas were executed or that the target is secure. Attach the actual read-only baseline output and record only reproducible, validated findings.\\n\\n");
+            out.append("CYBERNEXUS RED TEAM — WEB SECURITY ASSESSMENT REPORT\n");
+            out.append("Engagement: ").append(prefs.getString("engagement_id","WEB-PT-001")).append("\n");
+            out.append("Primary target: ").append(prefs.getString("primary_target","Not configured")).append("\n");
+            out.append("Approved subdomains: ").append(prefs.getString("approved_hosts","None recorded")).append("\n");
+            out.append("Approved API hosts: ").append(prefs.getString("approved_apis","None recorded")).append("\n");
+            out.append("Environment: ").append(prefs.getBoolean("production",true)?"Production":"Not confirmed").append("\n");
+            out.append("Written authorisation confirmed in app: ").append(prefs.getBoolean("authorization_confirmed",false)?"Yes":"No").append("\n");
+            out.append("Test accounts available: ").append(prefs.getBoolean("test_accounts",false)?"Yes":"Not confirmed").append("\n");
+            out.append("Generated: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date())).append("\n\n");
+            out.append("EXECUTIVE SUMMARY\n");
+            out.append("This report is an engagement record. It does not imply that all listed test areas were executed or that the target is secure. Attach the actual read-only baseline output and record only reproducible, validated findings.\n\n");
             try{
                 JSONArray findings=new JSONArray(prefs.getString("findings_json","[]"));
-                out.append("RECORDED FINDINGS: ").append(findings.length()).append("\\n");
+                out.append("RECORDED FINDINGS: ").append(findings.length()).append("\n");
                 for(int i=0;i<findings.length();i++){
                     JSONObject f=findings.getJSONObject(i);
-                    out.append("\\n").append(i+1).append(". ").append(f.optString("title","Untitled")).append("\\n");
-                    out.append("Severity: ").append(f.optString("severity","Unrated")).append("\\n");
-                    out.append("Endpoint: ").append(f.optString("endpoint","Not supplied")).append("\\n");
-                    out.append("Evidence: ").append(f.optString("evidence","Not supplied")).append("\\n");
-                    out.append("Remediation: ").append(f.optString("remediation","Not supplied")).append("\\n");
-                    out.append("Validation: ").append(f.optString("validation_status","Unverified")).append("\\n");
+                    out.append("\n").append(i+1).append(". ").append(f.optString("title","Untitled")).append("\n");
+                    out.append("Severity: ").append(f.optString("severity","Unrated")).append("\n");
+                    out.append("Endpoint: ").append(f.optString("endpoint","Not supplied")).append("\n");
+                    out.append("Evidence: ").append(f.optString("evidence","Not supplied")).append("\n");
+                    out.append("Remediation: ").append(f.optString("remediation","Not supplied")).append("\n");
+                    out.append("Validation: ").append(f.optString("validation_status","Unverified")).append("\n");
                 }
-                if(findings.length()==0)out.append("No findings have been recorded. This is not evidence that the website has no vulnerabilities.\\n");
-            }catch(Exception ex){out.append("Finding store could not be read.\\n");}
-            out.append("\\nCOVERAGE LIMITATIONS\\n");
-            out.append("Automated baseline covers only DNS, TLS certificate metadata, HTTPS HEAD response, selected security headers and four public discovery files on explicitly allowlisted hosts. Authentication, MFA, session management, access control, business logic, injection, XSS, file upload and authenticated API testing require separate operator-led validation with approved test accounts.\\n");
-            out.append("\\nPrepared by CYBERNEXUS RED TEAM. Review evidence, scope and findings with the engagement owner before distribution.");
+                if(findings.length()==0)out.append("No findings have been recorded. This is not evidence that the website has no vulnerabilities.\n");
+            }catch(Exception ex){out.append("Finding store could not be read.\n");}
+            out.append("\nGUIDED TEST WORKBENCH RESULTS\n");
+            String[] guidedIds={"AUTH-01","AUTH-02","AUTH-03","SESS-01","SESS-02","ACCESS-01","ACCESS-02","API-01","API-02","INPUT-01","INPUT-02","UPLOAD-01"};
+            for(String id:guidedIds) {
+                out.append(id).append(": ").append(prefs.getString("guided_"+id,"NOT RUN")).append("\n");
+                String notes=prefs.getString("guided_evidence_"+id,"");
+                if(!notes.isEmpty()) out.append("Operator notes: ").append(notes).append("\n");
+            }
+            out.append("\nCOVERAGE LIMITATIONS\n");
+            out.append("Automated baseline covers only DNS, TLS certificate metadata, HTTPS HEAD response, selected security headers and four public discovery files on explicitly allowlisted hosts. Authentication, MFA, session management, access control, business logic, injection, XSS, file upload and authenticated API testing require separate operator-led validation with approved test accounts.\n");
+            out.append("\nPrepared by CYBERNEXUS RED TEAM. Review evidence, scope and findings with the engagement owner before distribution.");
             showNexusMessage("ENGAGEMENT REPORT",out.toString(),"CLOSE");
         }
 
