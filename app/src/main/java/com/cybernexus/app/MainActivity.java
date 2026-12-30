@@ -2549,12 +2549,17 @@ public class MainActivity extends Activity {
                 return;
             }
             if (value.equals("open satellite map") || value.equals("show satellite map")
-                    || value.equals("switch to satellite view") || value.equals("show satellite view")
-                    || value.equals("activate satellite imagery")) {
+                    || value.equals("switch to satellite view") || value.equals("switch to satellite")
+                    || value.equals("show satellite view") || value.equals("activate satellite imagery")
+                    || value.equals("activate satellite mode") || value.equals("satellite mode")
+                    || value.equals("turn on satellite") || value.equals("enable satellite")
+                    || value.equals("satellite imagery")) {
                 openNexusWorldMapLayer("satellite");
                 return;
             }
-            if (value.equals("show terrain map") || value.equals("switch to terrain view") || value.equals("activate terrain") || value.equals("terrain mode")) { openNexusWorldMapLayer("terrain"); return; }
+            if (value.equals("show terrain map") || value.equals("switch to terrain view")
+                    || value.equals("activate terrain") || value.equals("activate terrain mode")
+                    || value.equals("terrain mode") || value.equals("terrain view")) { openNexusWorldMapLayer("terrain"); return; }
             if (value.equals("switch to street view") || value.equals("show street map") || value.equals("standard map")) { openNexusWorldMapLayer("street"); return; }
             if (value.equals("zoom in") || value.equals("zoom closer") || value.equals("zoom in closer") || value.equals("magnify map")) { openNexusWorldMapAction("zoom_in", "1"); return; }
             if (value.equals("zoom in twice") || value.equals("zoom in two times")) { openNexusWorldMapAction("zoom_in", "2"); return; }
@@ -2744,8 +2749,12 @@ public class MainActivity extends Activity {
                     || command.equals("show world map") || command.equals("open global map")
                     || command.equals("open satellite map") || command.equals("show satellite map")
                     || command.equals("switch to satellite view") || command.equals("show satellite view")
-                    || command.equals("activate satellite imagery") || command.equals("show terrain map")
+                    || command.equals("activate satellite imagery") || command.equals("switch to satellite")
+                    || command.equals("activate satellite mode") || command.equals("satellite mode")
+                    || command.equals("turn on satellite") || command.equals("enable satellite")
+                    || command.equals("satellite imagery") || command.equals("show terrain map")
                     || command.equals("switch to terrain view") || command.equals("activate terrain")
+                    || command.equals("activate terrain mode") || command.equals("terrain view")
                     || command.equals("terrain mode") || command.equals("switch to street view")
                     || command.equals("show street map") || command.equals("standard map")
                     || command.equals("zoom in") || command.equals("zoom closer") || command.equals("zoom in closer")
