@@ -1052,6 +1052,18 @@ public class MainActivity extends Activity {
             intro.setPadding(0,(int)d(8),0,(int)d(10));
             shell.addView(intro);
 
+            Button androidAssessment = new Button(MainActivity.this);
+            androidAssessment.setText("ANDROID APP SECURITY ASSESSMENT");
+            androidAssessment.setAllCaps(false);
+            androidAssessment.setTextColor(Color.WHITE);
+            androidAssessment.setTextSize(14);
+            androidAssessment.setBackground(nexusSurface(Color.rgb(125,12,38),Color.rgb(255,75,105)));
+            LinearLayout.LayoutParams androidAssessmentLp =
+                    new LinearLayout.LayoutParams(-1,(int)d(50));
+            androidAssessmentLp.bottomMargin=(int)d(9);
+            shell.addView(androidAssessment,androidAssessmentLp);
+            androidAssessment.setOnClickListener(v->showAndroidAppAssessmentPicker());
+
             ScrollView scroll = new ScrollView(MainActivity.this);
             LinearLayout fields = new LinearLayout(MainActivity.this);
             fields.setOrientation(LinearLayout.VERTICAL);
@@ -1224,6 +1236,154 @@ public class MainActivity extends Activity {
             ScrollView scroller=new ScrollView(MainActivity.this);scroller.addView(list);
             AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS GUIDED TEST WORKBENCH").setView(scroller).setPositiveButton("Done",null).create();
             dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.82));
+        }
+
+        private void showAndroidAppAssessmentPicker() {
+            if(redTeamBusy) {
+                showNexusMessage("RED TEAM BUSY","Wait for the current assessment to finish.", "CLOSE");
+                return;
+            }
+            ArrayList<String> packageNames=new ArrayList<>();
+            ArrayList<String> displayNames=new ArrayList<>();
+            try {
+                List<android.content.pm.PackageInfo> installed =
+                        getPackageManager().getInstalledPackages(PackageManager.GET_PERMISSIONS);
+                java.util.HashSet<String> seen=new java.util.HashSet<>();
+                for(android.content.pm.PackageInfo info:installed) {
+                    if(info==null || info.applicationInfo==null || info.packageName==null
+                            || !seen.add(info.packageName)) continue;
+                    if(getPackageManager().getLaunchIntentForPackage(info.packageName)==null) continue;
+                    CharSequence labelValue=getPackageManager().getApplicationLabel(info.applicationInfo);
+                    String label=labelValue==null?info.packageName:labelValue.toString();
+                    packageNames.add(info.packageName);
+                    displayNames.add(label+"  ("+info.packageName+")");
+                }
+            } catch(Exception ex) {
+                showNexusMessage("APP INVENTORY UNAVAILABLE",
+                        "Android did not provide the installed-app inventory: "
+                                +(ex.getMessage()==null?"unknown error":ex.getMessage()),"CLOSE");
+                return;
+            }
+            if(packageNames.isEmpty()) {
+                showNexusMessage("NO VISIBLE APPLICATIONS",
+                        "Android did not expose any launchable installed applications to CYBERNEXUS. Package visibility restrictions may apply.",
+                        "CLOSE");
+                return;
+            }
+            String[] labels=displayNames.toArray(new String[0]);
+            boolean[] checked=new boolean[labels.length];
+            AlertDialog picker=new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("ANDROID APP SECURITY ASSESSMENT")
+                    .setMultiChoiceItems(labels,checked,(dialog,which,isChecked)->checked[which]=isChecked)
+                    .setPositiveButton("ASSESS SELECTED", (dialog,which)->{
+                        ArrayList<String> selectedPackages=new ArrayList<>();
+                        for(int i=0;i<checked.length;i++) if(checked[i]) selectedPackages.add(packageNames.get(i));
+                        if(selectedPackages.isEmpty()) {
+                            showNexusMessage("NO APPS SELECTED","Select at least one application to assess.", "CLOSE");
+                            return;
+                        }
+                        runSelectedAndroidAppAssessment(selectedPackages,packageNames.size());
+                    })
+                    .setNeutralButton("ASSESS ALL VISIBLE",(dialog,which)->
+                            runSelectedAndroidAppAssessment(new ArrayList<>(packageNames),packageNames.size()))
+                    .setNegativeButton("CANCEL",null)
+                    .create();
+            picker.setOnShowListener(dialog->{
+                if(picker.getWindow()!=null) picker.getWindow().setLayout(
+                        (int)(getResources().getDisplayMetrics().widthPixels*.94),
+                        (int)(getResources().getDisplayMetrics().heightPixels*.82));
+            });
+            picker.show();
+            if(picker.getWindow()!=null) picker.getWindow().setLayout(
+                    (int)(getResources().getDisplayMetrics().widthPixels*.94),
+                    (int)(getResources().getDisplayMetrics().heightPixels*.82));
+        }
+
+        private void runSelectedAndroidAppAssessment(ArrayList<String> selectedPackages,int visibleCount) {
+            if(redTeamBusy) {
+                showNexusMessage("RED TEAM BUSY","Wait for the current assessment to finish.", "CLOSE");
+                return;
+            }
+            if(selectedPackages==null || selectedPackages.isEmpty()) return;
+            redTeamBusy=true;
+            redTeamResult="Assessing "+selectedPackages.size()+" selected Android applications…";
+            invalidate();
+            aiExecutor.execute(()->{
+                StringBuilder report=new StringBuilder();
+                int assessed=0,systemApps=0,declaredDangerous=0,appsWithDangerous=0,grantedDangerous=0;
+                try {
+                    report.append("NEXUS ANDROID APP PERMISSION ASSESSMENT\\n")
+                            .append("Visible launchable apps: ").append(visibleCount).append("\\n")
+                            .append("Apps selected for assessment: ").append(selectedPackages.size()).append("\\n")
+                            .append("\\nPER-APP RESULTS");
+                    for(String packageName:selectedPackages) {
+                        try {
+                            android.content.pm.PackageInfo info=getPackageManager()
+                                    .getPackageInfo(packageName,PackageManager.GET_PERMISSIONS);
+                            if(info==null || info.applicationInfo==null) continue;
+                            assessed++;
+                            android.content.pm.ApplicationInfo app=info.applicationInfo;
+                            if((app.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0) systemApps++;
+                            CharSequence labelValue=getPackageManager().getApplicationLabel(app);
+                            String label=labelValue==null?packageName:labelValue.toString();
+                            ArrayList<String> dangerous=new ArrayList<>();
+                            String[] requested=info.requestedPermissions;
+                            int[] flags=info.requestedPermissionsFlags;
+                            if(requested!=null) for(int i=0;i<requested.length;i++) {
+                                try {
+                                    android.content.pm.PermissionInfo permission=getPackageManager()
+                                            .getPermissionInfo(requested[i],0);
+                                    int protection=permission.protectionLevel
+                                            & android.content.pm.PermissionInfo.PROTECTION_MASK_BASE;
+                                    if(protection==android.content.pm.PermissionInfo.PROTECTION_DANGEROUS) {
+                                        boolean granted=flags!=null && i<flags.length
+                                                && (flags[i] & android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0;
+                                        declaredDangerous++;
+                                        if(granted) grantedDangerous++;
+                                        dangerous.add(requested[i]+(granted?" [GRANTED]":" [NOT GRANTED]"));
+                                    }
+                                } catch(Exception ignored) { }
+                            }
+                            if(!dangerous.isEmpty()) appsWithDangerous++;
+                            report.append("\\n\\n").append(label).append("\\nPackage: ").append(packageName);
+                            report.append("\\nSystem app: ")
+                                    .append((app.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0?"Yes":"No");
+                            if(dangerous.isEmpty()) report.append("\\nDangerous permission declarations: none resolved");
+                            else {
+                                report.append("\\nDangerous permission declarations:");
+                                for(String permission:dangerous) report.append("\\n  • ").append(permission);
+                            }
+                        } catch(Exception ex) {
+                            report.append("\\n\\n").append(packageName).append("\\nAssessment unavailable: ")
+                                    .append(ex.getMessage()==null?"package information unavailable":ex.getMessage());
+                        }
+                    }
+                    report.insert(0,"Apps successfully assessed: "+assessed+"\\n");
+                    report.append("\\n\\nSUMMARY\\n")
+                            .append("Apps with dangerous permission declarations: ").append(appsWithDangerous).append("\\n")
+                            .append("Dangerous permission declarations: ").append(declaredDangerous).append("\\n")
+                            .append("Declared dangerous permissions currently granted: ").append(grantedDangerous).append("\\n")
+                            .append("System apps assessed: ").append(systemApps);
+                    report.append("\\n\\nIMPORTANT LIMITATIONS: This is a local permission-manifest review, not a malware scan or full vulnerability assessment. A dangerous permission is not proof of malicious behaviour. Android package visibility may hide applications. NEXUS does not inspect app code, private data, runtime behaviour, network traffic or server-side security. No app was modified and no network requests were sent.");
+                } catch(Exception ex) {
+                    report.append("\\nASSESSMENT BLOCKED: ")
+                            .append(ex.getMessage()==null?"unknown error":ex.getMessage());
+                }
+                final String completed=report.toString();
+                final int finalAssessed=assessed;
+                final int finalDangerous=declaredDangerous;
+                final int finalGranted=grantedDangerous;
+                runOnUiThread(()->{
+                    redTeamBusy=false;
+                    redTeamResult=completed;
+                    invalidate();
+                    showNexusMessage("NEXUS ANDROID APP ASSESSMENT",completed,"CLOSE");
+                    speakReply("Boss, the Android application permission assessment is complete. "
+                            +finalAssessed+" applications assessed. "
+                            +finalDangerous+" dangerous permission declarations found, "
+                            +finalGranted+" currently granted. This is a permission review, not a malware scan.");
+                });
+            });
         }
 
         private void runLocalAndroidAppAssessment() {
