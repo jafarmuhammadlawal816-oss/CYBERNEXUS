@@ -29,6 +29,7 @@ public final class NexusAutonomyService extends AccessibilityService {
         NexusAutonomyService service = activeInstance;
         if (service != null) {
             service.getSharedPreferences("nexus", MODE_PRIVATE).edit().remove("autonomy_last_error").apply();
+            if (ACTION_OPEN_INTERFACE.equals(action)) return service.openInterface();
             if (ACTION_SCROLL.equals(action)) return service.scroll(value);
             if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
             if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
@@ -70,6 +71,7 @@ public final class NexusAutonomyService extends AccessibilityService {
         super.onDestroy();
     }
     public static final String ACTION_OPEN_APP = "com.cybernexus.app.AUTONOMY_OPEN_APP";
+    public static final String ACTION_OPEN_INTERFACE = "com.cybernexus.app.AUTONOMY_OPEN_INTERFACE";
     public static final String ACTION_TAP_TEXT = "com.cybernexus.app.AUTONOMY_TAP_TEXT";
     public static final String ACTION_TYPE_TEXT = "com.cybernexus.app.AUTONOMY_TYPE_TEXT";
     public static final String ACTION_SCROLL = "com.cybernexus.app.AUTONOMY_SCROLL";
@@ -113,7 +115,8 @@ public final class NexusAutonomyService extends AccessibilityService {
         String action = intent.getAction();
         String value = intent.getStringExtra(EXTRA_VALUE);
         boolean ok = false;
-        if (ACTION_OPEN_APP.equals(action)) { openApp(value); ok = true; }
+        if (ACTION_OPEN_INTERFACE.equals(action)) ok = openInterface();
+        else if (ACTION_OPEN_APP.equals(action)) { openApp(value); ok = true; }
         else if (ACTION_TAP_TEXT.equals(action)) ok = tapVisibleText(value);
         else if (ACTION_TYPE_TEXT.equals(action)) ok = typeIntoFocusedField(value);
         else if (ACTION_SCROLL.equals(action)) ok = scroll(value);
@@ -315,6 +318,18 @@ public final class NexusAutonomyService extends AccessibilityService {
             if (done) return true;
         }
         return false;
+    }
+
+    private boolean openInterface() {
+        try {
+            Intent launch = new Intent(this, MainActivity.class);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(launch);
+            return true;
+        } catch (Exception ex) {
+            recordError("Could not bring CYBERNEXUS to the foreground: " + ex.getMessage());
+            return false;
+        }
     }
 
     private void openApp(String packageName) {
