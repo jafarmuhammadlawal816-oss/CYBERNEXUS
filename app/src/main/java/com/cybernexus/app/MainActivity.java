@@ -2516,7 +2516,9 @@ public class MainActivity extends Activity {
         }
 
         private void openNexusWorldMapLayer(String layer) {
-            openNexusWorldMapAction("layer", layer);
+            Intent intent = new Intent(MainActivity.this, NexusWorldMapActivity.class);
+            intent.putExtra(NexusWorldMapActivity.EXTRA_LAYER, layer);
+            startActivity(intent);
         }
 
         private void openNexusWorldMapAction(String action, String value) {
@@ -2546,8 +2548,9 @@ public class MainActivity extends Activity {
                 openNexusWorldMap(prefs.getString("last_origin", ""), prefs.getString("last_destination", ""), "");
                 return;
             }
-            if (value.equals("open satellite map") || value.equals("switch to satellite view")
-                    || value.equals("show satellite view") || value.equals("activate satellite imagery")) {
+            if (value.equals("open satellite map") || value.equals("show satellite map")
+                    || value.equals("switch to satellite view") || value.equals("show satellite view")
+                    || value.equals("activate satellite imagery")) {
                 openNexusWorldMapLayer("satellite");
                 return;
             }
