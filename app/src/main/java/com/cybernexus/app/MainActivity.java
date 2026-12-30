@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         private TextView voiceStatusView;
         private boolean voiceSessionActive = false;
         private boolean voiceStandby = false;
+        private boolean pilotModeActive = false;
         private boolean listeningNow = false;
         private boolean speechOutputActive = false;
         private boolean speechPaused = false;
@@ -2634,6 +2635,54 @@ public class MainActivity extends Activity {
                     command = command.substring(prefix.length()).trim();
                     break;
                 }
+            }
+
+            // NEXUS PILOT MODE: cinematic command vocabulary mapped to existing,
+            // user-visible Android capabilities. This is a session mode, not hidden
+            // background control or unrestricted device access.
+            if (command.equals("engage pilot mode") || command.equals("activate pilot mode")
+                    || command.equals("initiate pilot mode") || command.equals("engage autopilot")
+                    || command.equals("pilot mode")) {
+                pilotModeActive = true;
+                updateVoiceStatus("PILOT MODE · ONLINE");
+                speakCommandReply("Pilot mode engaged, Boss. Voice navigation, visual analysis, research and diagnostics are standing by. Sensitive actions still require your approval.");
+                return;
+            }
+            if (command.equals("stand down") || command.equals("disengage pilot mode")
+                    || command.equals("deactivate pilot mode") || command.equals("abort pilot mode")
+                    || command.equals("exit pilot mode")) {
+                pilotModeActive = false;
+                updateVoiceStatus("PILOT MODE · STANDBY");
+                speakCommandReply("Standing down, Boss. Pilot mode is disengaged.");
+                return;
+            }
+            if (command.equals("tactical overview") || command.equals("give me a tactical overview")
+                    || command.equals("report operational status") || command.equals("systems check")) {
+                showStatusReport();
+                return;
+            }
+            if (command.equals("diagnostic sweep") || command.equals("run a diagnostic sweep")
+                    || command.equals("run full diagnostics") || command.equals("check all systems")) {
+                runAvailableDiagnostics();
+                return;
+            }
+            if (command.equals("inspect current screen") || command.equals("analyse current screen")
+                    || command.equals("analyze current screen") || command.equals("scan this screen")
+                    || command.equals("inspect visual display") || command.equals("read the screen")) {
+                startScreenCapture("Analyse the currently shared screen. Describe visible content and controls, identify the likely next step, and ask before any sensitive action.");
+                return;
+            }
+            if (command.equals("engage visual sensors") || command.equals("activate visual sensors")
+                    || command.equals("scan surroundings") || command.equals("visual reconnaissance")) {
+                startVisionCapture();
+                return;
+            }
+            if (command.equals("open command interface") || command.equals("bring up tactical display")
+                    || command.equals("show the command centre") || command.equals("open the command centre")) {
+                selected = 0;
+                invalidate();
+                speakCommandReply("Command interface online, Boss.");
+                return;
             }
             if (command.startsWith("research ") || command.startsWith("initiate research ")
                     || command.startsWith("do research on ") || command.startsWith("do a research ")
