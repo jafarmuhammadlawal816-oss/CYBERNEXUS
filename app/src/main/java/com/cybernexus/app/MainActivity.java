@@ -114,7 +114,7 @@ public class MainActivity extends Activity {
         private static final int RECORD_AUDIO_REQUEST = 731;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private Bitmap homeHudArtwork;
-        private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY", "RED TEAM"};
+        private final String[] tabs = {"COMMAND", "NEXUS AI", "NETWORK", "THREAT INTEL", "ACADEMY", "RED TEAM", "WORLD MAP"};
         private int selected = 0;
         private long start = System.currentTimeMillis();
         private float density;
@@ -279,7 +279,8 @@ public class MainActivity extends Activity {
             else if (selected == 2) drawNetwork(canvas, w, h);
             else if (selected == 3) drawThreat(canvas, w, h);
             else if (selected == 4) drawAcademy(canvas, w, h);
-            else drawRedTeam(canvas, w, h);
+            else if (selected == 5) drawRedTeam(canvas, w, h);
+            else drawWorldMapLaunch(canvas, w, h);
 
             drawNavigation(canvas, w, h);
             postInvalidateDelayed(selected == 0 ? 80 : 350);
@@ -865,13 +866,13 @@ public class MainActivity extends Activity {
             paint(Color.argb(250,2,7,14),1);c.drawRect(0,d(top),getWidth(),getHeight(),p);
             line(c,0,top,w,top,Color.argb(145,65,205,240),.8f);
             line(c,0,top+2,w,top+2,Color.argb(45,255,45,65),.6f);
-            String[] labels={"HOME","RESEARCH","VISION","SECURITY","SETTINGS"};
-            String[] glyphs={"⌂","◎","◉","⬡","⚙"};
+            String[] labels={"HOME","RESEARCH","VISION","SECURITY","SETTINGS","WORLD"};
+            String[] glyphs={"⌂","◎","◉","⬡","⚙","⊕"};
             for(int i=0;i<labels.length;i++){
                 float itemW=w/labels.length,x=itemW*i+itemW*.5f;
                 boolean active=(i==0&&selected==0)||(i==1&&selected==1)
                         ||(i==2&&selected==2)||(i==3&&(selected==3||selected==5))
-                        ||(i==4&&selected==4);
+                        ||(i==4&&selected==4)||(i==5&&selected==6);
                 int col=active?Color.rgb(255,45,60):Color.rgb(105,135,155);
                 if(active){
                     paint(Color.argb(42,255,25,45),1);p.setStyle(Paint.Style.FILL);
@@ -2485,6 +2486,61 @@ public class MainActivity extends Activity {
             speakReply(message);
         }
 
+        private void drawWorldMapLaunch(Canvas c, float w, float h) {
+            float top = 86f;
+            drawHudPanel(c, 14, top, w - 14, h - 92, Color.rgb(65, 220, 255));
+            text(c, "NEXUS WORLD", 28, top + 34, 21, Color.WHITE, true);
+            text(c, "GLOBAL CARTOGRAPHY / SATELLITE INTELLIGENCE", 28, top + 53, 7, Color.rgb(85, 220, 255), true);
+            text(c, "WORLD MAP - PLACE SEARCH - DRIVING ROUTES", 28, top + 100, 9, Color.rgb(210, 220, 230), true);
+            text(c, "Tap WORLD below to open the interactive map.", 28, top + 126, 10, Color.rgb(255, 105, 125), false);
+            text(c, "Voice: How long from Daura to Kano by car?", 28, top + 160, 9, Color.WHITE, false);
+            text(c, "Then say: Show it for me on map.", 28, top + 180, 9, Color.WHITE, false);
+        }
+
+        private void openNexusWorldMap(String origin, String destination, String place) {
+            try {
+                Intent intent = new Intent(MainActivity.this, NexusWorldMapActivity.class);
+                if (origin != null && !origin.trim().isEmpty() && destination != null && !destination.trim().isEmpty()) {
+                    String from = origin.trim(); String to = destination.trim();
+                    getSharedPreferences("nexus_world", MODE_PRIVATE).edit().putString("last_origin", from).putString("last_destination", to).apply();
+                    intent.putExtra(NexusWorldMapActivity.EXTRA_ORIGIN, from);
+                    intent.putExtra(NexusWorldMapActivity.EXTRA_DESTINATION, to);
+                    speakCommandReply("Calculating the driving route from " + from + " to " + to + ", Boss. The map will display the route and estimated travel time.");
+                } else if (place != null && !place.trim().isEmpty()) {
+                    intent.putExtra(NexusWorldMapActivity.EXTRA_PLACE, place.trim());
+                }
+                startActivity(intent);
+            } catch (Exception ex) {
+                speakCommandReply("NEXUS WORLD could not open. Please try again.");
+            }
+        }
+
+        private void handleWorldMapVoiceCommand(String value) {
+            String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long can i travel from ", "drive from ", "route from "};
+            for (String prefix : prefixes) {
+                if (value.startsWith(prefix)) {
+                    String route = value.substring(prefix.length()).trim();
+                    if (route.endsWith(" by car")) route = route.substring(0, route.length() - 7).trim();
+                    if (route.endsWith(" in car")) route = route.substring(0, route.length() - 7).trim();
+                    int to = route.indexOf(" to ");
+                    if (to > 0 && to + 4 < route.length()) {
+                        openNexusWorldMap(route.substring(0, to).trim(), route.substring(to + 4).trim(), "");
+                        return;
+                    }
+                }
+            }
+            if (value.equals("show it for me on map") || value.equals("show it on the map") || value.equals("show the route on map") || value.equals("display route on map") || value.equals("map it") || value.equals("show route")) {
+                android.content.SharedPreferences prefs = getSharedPreferences("nexus_world", MODE_PRIVATE);
+                openNexusWorldMap(prefs.getString("last_origin", ""), prefs.getString("last_destination", ""), "");
+                return;
+            }
+            if (value.startsWith("show ") && value.endsWith(" on map") && value.length() > 13) {
+                openNexusWorldMap("", "", value.substring(5, value.length() - 7).trim());
+                return;
+            }
+            openNexusWorldMap("", "", "");
+        }
+
         private void showStatusReport() {
             refreshNetwork();
             String report = "All available CYBERNEXUS modules are standing by, Boss. "
@@ -2640,6 +2696,22 @@ public class MainActivity extends Activity {
             // NEXUS PILOT MODE: cinematic command vocabulary mapped to existing,
             // user-visible Android capabilities. This is a session mode, not hidden
             // background control or unrestricted device access.
+            // NEXUS WORLD map and driving route commands.
+            if (command.startsWith("how long from ") || command.startsWith("how far from ")
+                    || command.startsWith("how long will it take to drive from ")
+                    || command.startsWith("how long can i travel from ")
+                    || command.startsWith("drive from ") || command.startsWith("route from ")
+                    || command.equals("show it for me on map") || command.equals("show it on the map")
+                    || command.equals("show the route on map") || command.equals("display route on map")
+                    || command.equals("map it") || command.equals("show route")
+                    || (command.startsWith("show ") && command.endsWith(" on map"))
+                    || command.equals("open world map") || command.equals("open nexus world")
+                    || command.equals("show world map") || command.equals("open global map")
+                    || command.equals("open satellite map") || command.equals("show satellite map")) {
+                handleWorldMapVoiceCommand(command);
+                return;
+            }
+
             if (command.equals("engage pilot mode") || command.equals("activate pilot mode")
                     || command.equals("initiate pilot mode") || command.equals("engage autopilot")
                     || command.equals("pilot mode")) {
@@ -3438,12 +3510,13 @@ public class MainActivity extends Activity {
                 float x=e.getX()/density,y=e.getY()/density;
                 float navTop=h-66f;
                 if(y>=navTop){
-                    int index=Math.min(4,Math.max(0,(int)(x/w*5f)));
+                    int index=Math.min(5,Math.max(0,(int)(x/w*6f)));
                     if(index==0){selected=0;invalidate();}
                     else if(index==1){showResearchMissionDialog();}
                     else if(index==2){startVisionCapture();}
                     else if(index==3){selected=5;showRedTeamConsole();invalidate();}
-                    else {selected=2;configureAiEndpoint();invalidate();}
+                    else if(index==4){selected=2;configureAiEndpoint();invalidate();}
+                    else {openNexusWorldMap("", "", "");}
                     return true;
                 }
                 if(Math.abs(e.getX()-downX)>d(70)){
