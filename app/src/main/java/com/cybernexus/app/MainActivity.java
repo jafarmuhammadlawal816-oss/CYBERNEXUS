@@ -3846,6 +3846,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 738 && resultCode == RESULT_OK && data != null && nexusView != null && nexusView.academyQuestionInput != null) {
+            ArrayList<String> spoken = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (spoken != null && !spoken.isEmpty()) nexusView.academyQuestionInput.setText(spoken.get(0));
+        }
         if (requestCode == 732 && resultCode == RESULT_OK && nexusView != null) {
             nexusView.analyseCapturedImage(data);
         }
