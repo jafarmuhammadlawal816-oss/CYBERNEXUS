@@ -1138,7 +1138,7 @@ public class MainActivity extends Activity {
                 if(!authorization.isChecked()){authorization.setError("Written authorisation confirmation is required.");return;}
                 if(!production.isChecked()){production.setError("This engagement is configured for production.");return;}
                 List<String> approved=new ArrayList<>();
-                approved.add(primary);
+                approved.add(URI.create(primary).getHost());
                 String extra=hosts.getText().toString()+"\n"+apis.getText().toString();
                 for(String line:extra.split("\\r?\\n")) {
                     String host=line.trim();
