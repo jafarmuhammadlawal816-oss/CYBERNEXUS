@@ -1668,37 +1668,75 @@ public class MainActivity extends Activity {
                         .setNegativeButton("CLOSE",null).show();
                 return;
             }
+
+            final int bg=Color.rgb(5,8,15);
+            final int panel=Color.rgb(10,17,29);
+            final int accent=Color.rgb(255,45,92);
+            final int cyan=Color.rgb(55,224,255);
+            final int mainText=Color.rgb(231,241,250);
+            final int muted=Color.rgb(135,157,178);
+
             LinearLayout content=new LinearLayout(MainActivity.this);
             content.setOrientation(LinearLayout.VERTICAL);
-            int pad=(int)d(14);
+            int pad=(int)d(16);
             content.setPadding(pad,pad,pad,pad);
-            TextView answer=nexusLabel("NEXUS is preparing your lesson…",13,Color.rgb(24,24,28),false);
-            answer.setPadding(0,0,0,(int)d(12));
+            content.setBackground(nexusSurface(bg,accent));
+
+            LinearLayout top=new LinearLayout(MainActivity.this);
+            top.setOrientation(LinearLayout.VERTICAL);
+            top.setPadding((int)d(12),(int)d(10),(int)d(12),(int)d(12));
+            top.setBackground(nexusSurface(panel,Color.rgb(35,93,120)));
+            TextView brand=nexusLabel("CYBERNEXUS  //  ACADEMY SYSTEM",9,cyan,true);
+            top.addView(brand);
+            TextView heading=nexusLabel(lessonTitle.toUpperCase(Locale.ROOT),19,mainText,true);
+            heading.setPadding(0,(int)d(7),0,(int)d(5));
+            top.addView(heading);
+            TextView state=nexusLabel("●  NEXUS AI TUTOR  /  READY FOR INSTRUCTION",9,Color.rgb(80,230,180),true);
+            top.addView(state);
+            content.addView(top);
+
+            TextView answer=nexusLabel("NEXUS is preparing your lesson…",13,mainText,false);
+            answer.setPadding((int)d(12),(int)d(12),(int)d(12),(int)d(16));
+            answer.setTextIsSelectable(true);
+            answer.setLineSpacing(d(3),1.0f);
             ScrollView answerScroll=new ScrollView(MainActivity.this);
+            answerScroll.setFillViewport(true);
+            answerScroll.setBackground(nexusSurface(panel,Color.rgb(35,66,88)));
             answerScroll.addView(answer,new ScrollView.LayoutParams(-1,-2));
             LinearLayout.LayoutParams answerParams=new LinearLayout.LayoutParams(-1,0,1f);
+            answerParams.topMargin=(int)d(10);
+            answerParams.bottomMargin=(int)d(10);
             content.addView(answerScroll,answerParams);
+
+            TextView promptLabel=nexusLabel("YOUR MESSAGE  /  ASK OR CONTINUE THE LESSON",9,cyan,true);
+            promptLabel.setPadding((int)d(2),0,0,(int)d(5));
+            content.addView(promptLabel);
+
             EditText question=new EditText(MainActivity.this);
             academyQuestionInput=question;
             question.setText(starterQuestion);
-            question.setHint("Ask your Academy tutor a question…");
-            question.setTextColor(Color.rgb(24,24,28));
-            question.setHintTextColor(Color.DKGRAY);
-            question.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(150,22,48)));
+            question.setHint("Type your question or ask for the next lesson…");
+            question.setTextColor(mainText);
+            question.setHintTextColor(muted);
+            question.setTextSize(14);
+            question.setPadding((int)d(12),(int)d(10),(int)d(12),(int)d(10));
+            question.setBackground(nexusSurface(Color.rgb(13,23,37),Color.rgb(35,139,165)));
             question.setMinLines(2);
             question.setMaxLines(4);
             question.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
             content.addView(question,new LinearLayout.LayoutParams(-1,-2));
+
             Button voiceAsk=new Button(MainActivity.this);
-            voiceAsk.setText("ASK BY VOICE");
+            voiceAsk.setText("◉  ASK BY VOICE");
             voiceAsk.setAllCaps(false);
-            voiceAsk.setTextColor(Color.rgb(105,18,38));
+            voiceAsk.setTextColor(cyan);
+            voiceAsk.setBackground(nexusSurface(Color.rgb(12,28,42),Color.rgb(35,139,165)));
             LinearLayout.LayoutParams voiceParams=new LinearLayout.LayoutParams(-1,(int)d(44));
-            voiceParams.topMargin=(int)d(6);
+            voiceParams.topMargin=(int)d(8);
             content.addView(voiceAsk,voiceParams);
             voiceAsk.setOnClickListener(v->{
                 if(!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)){
-                    answer.setText("Voice input is unavailable on this device. You can still type your question.");
+                    answer.setText("VOICE INPUT UNAVAILABLE\n\nAndroid does not currently provide a speech-recognition service. You can still type your question.");
                     return;
                 }
                 Intent voiceIntent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -1706,25 +1744,27 @@ public class MainActivity extends Activity {
                 voiceIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,Locale.getDefault());
                 voiceIntent.putExtra(RecognizerIntent.EXTRA_PROMPT,"Ask your NEXUS Academy tutor");
                 try{startActivityForResult(voiceIntent,ACADEMY_VOICE_REQUEST);}
-                catch(Exception ex){answer.setText("Could not start voice input: "+ex.getMessage());}
+                catch(Exception ex){answer.setText("VOICE INPUT ERROR\n\n"+ex.getMessage());}
             });
+
             Button ask=new Button(MainActivity.this);
-            ask.setText("ASK NEXUS AI");
+            ask.setText("TRANSMIT TO NEXUS  →");
             ask.setAllCaps(false);
             ask.setTextColor(Color.WHITE);
-            ask.setBackground(nexusSurface(Color.rgb(105,18,38),Color.rgb(255,75,105)));
-            LinearLayout.LayoutParams askParams=new LinearLayout.LayoutParams(-1,(int)d(46));
-            askParams.topMargin=(int)d(8);
+            ask.setBackground(nexusSurface(Color.rgb(112,12,43),accent));
+            LinearLayout.LayoutParams askParams=new LinearLayout.LayoutParams(-1,(int)d(48));
+            askParams.topMargin=(int)d(7);
             content.addView(ask,askParams);
-            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("NEXUS ACADEMY · "+lessonTitle.toUpperCase(Locale.ROOT))
-                    .setView(content).setNegativeButton("CLOSE",null).create();
+
+            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setView(content).setNegativeButton("CLOSE",null).create();
             ask.setOnClickListener(v->{
                 String prompt=question.getText().toString().trim();
                 if(prompt.isEmpty()){question.setError("Enter a question for your tutor");return;}
                 if(prompt.length()>2000){question.setError("Keep your question under 2,000 characters");return;}
                 ask.setEnabled(false);
-                answer.setText("NEXUS AI TUTOR\n\nPreparing your lesson…");
+                voiceAsk.setEnabled(false);
+                state.setText("●  NEXUS AI TUTOR  /  PROCESSING REQUEST");
+                answer.setText("ESTABLISHING SECURE LINK…\n\nNEXUS is preparing your lesson. Please wait.");
                 aiExecutor.execute(()->{
                     HttpURLConnection connection=null;
                     try{
@@ -1752,20 +1792,29 @@ public class MainActivity extends Activity {
                         String reply=result.optString("reply","NEXUS did not return a lesson. Please try again.");
                         runOnUiThread(()->{
                             answer.setText(reply);
+                            state.setText("●  NEXUS AI TUTOR  /  RESPONSE RECEIVED");
                             answerScroll.post(()->answerScroll.fullScroll(View.FOCUS_UP));
                             ask.setEnabled(true);
+                            voiceAsk.setEnabled(true);
                             speakReply(reply);
                         });
                     }catch(Exception ex){
                         String message=ex.getMessage()==null?"Unable to reach the NEXUS AI service.":ex.getMessage();
-                        runOnUiThread(()->{answer.setText("ACADEMY CONNECTION ERROR\n\n"+message+"\n\nCheck that your Cloudflare Worker is deployed and the saved URL is correct.");ask.setEnabled(true);});
+                        runOnUiThread(()->{
+                            state.setText("●  NEXUS AI TUTOR  /  LINK ERROR");
+                            answer.setText("ACADEMY CONNECTION ERROR\n\n"+message+"\n\nCheck that your Cloudflare Worker is deployed and the saved URL is correct.");
+                            ask.setEnabled(true);
+                            voiceAsk.setEnabled(true);
+                        });
                     }finally{if(connection!=null)connection.disconnect();}
                 });
             });
             dialog.show();
-            if(dialog.getWindow()!=null)dialog.getWindow().setLayout(
-                    (int)(getResources().getDisplayMetrics().widthPixels*.94),
-                    (int)(getResources().getDisplayMetrics().heightPixels*.78));
+            if(dialog.getWindow()!=null){
+                dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),
+                        (int)(getResources().getDisplayMetrics().heightPixels*.80));
+            }
             if(autoAsk)ask.performClick();
         }
 
