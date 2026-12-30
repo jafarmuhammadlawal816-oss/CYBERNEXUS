@@ -1712,10 +1712,8 @@ public class MainActivity extends Activity {
                         connection.setDoOutput(true);
                         connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
                         JSONArray messages=new JSONArray();
-                        messages.put(new JSONObject().put("role","system").put("content",
-                                "You are NEXUS ACADEMY, a patient expert instructor inside CYBERNEXUS. Teach cybersecurity and computing clearly, step by step, for the learner's level. Use practical defensive examples, explain unfamiliar terms, include short checkpoints and quizzes when useful. Keep all security instruction lawful, defensive and suitable for authorised labs. Never provide instructions for stealing credentials, compromising real systems, evading detection or harming others. Be encouraging, accurate, and admit uncertainty."));
                         messages.put(new JSONObject().put("role","user").put("content",
-                                "Academy module: "+lessonTitle+"\nLearner request: "+prompt));
+                                "ACADEMY TUTOR MODE: Act as NEXUS ACADEMY, a patient expert instructor inside CYBERNEXUS. Teach cybersecurity and computing clearly, step by step, for the learner's level. Use practical defensive examples, explain unfamiliar terms, include short checkpoints and quizzes when useful. Keep all security instruction lawful, defensive and suitable for authorised labs. Never provide instructions for stealing credentials, compromising real systems, evading detection or harming others. Be encouraging, accurate, and admit uncertainty.\n\nAcademy module: "+lessonTitle+"\nLearner request: "+prompt));
                         JSONObject payload=new JSONObject().put("messages",messages);
                         try(OutputStream out=connection.getOutputStream()){
                             out.write(payload.toString().getBytes("UTF-8"));
