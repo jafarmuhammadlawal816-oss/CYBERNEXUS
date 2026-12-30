@@ -1112,6 +1112,16 @@ public class MainActivity extends Activity {
             run.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
             LinearLayout.LayoutParams runLp=new LinearLayout.LayoutParams(-1,(int)d(48));
             runLp.topMargin=(int)d(7); shell.addView(run,runLp);
+            Button finding = new Button(MainActivity.this);
+            finding.setText("RECORD VERIFIED FINDING"); finding.setAllCaps(false); finding.setTextColor(Color.WHITE);
+            finding.setBackground(nexusSurface(Color.rgb(55,20,35),Color.rgb(190,55,85)));
+            LinearLayout.LayoutParams findingLp=new LinearLayout.LayoutParams(-1,(int)d(44));
+            findingLp.topMargin=(int)d(6); shell.addView(finding,findingLp);
+            Button reportButton = new Button(MainActivity.this);
+            reportButton.setText("GENERATE ENGAGEMENT REPORT"); reportButton.setAllCaps(false); reportButton.setTextColor(Color.WHITE);
+            reportButton.setBackground(nexusSurface(Color.rgb(55,20,35),Color.rgb(190,55,85)));
+            LinearLayout.LayoutParams reportLp=new LinearLayout.LayoutParams(-1,(int)d(44));
+            reportLp.topMargin=(int)d(6); shell.addView(reportButton,reportLp);
 
             AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).create();
             dialog.setView(shell,0,0,0,0);
@@ -1124,6 +1134,8 @@ public class MainActivity extends Activity {
                     .putBoolean("authorization_confirmed",authorization.isChecked())
                     .putString("engagement_id","WEB-PT-001")
                     .apply();
+            finding.setOnClickListener(v->showRedTeamFindingDialog());
+            reportButton.setOnClickListener(v->showRedTeamEngagementReport());
             save.setOnClickListener(v->{
                 if(!validHttpsTarget(target.getText().toString().trim())) {
                     target.setError("Enter one valid HTTPS website URL."); return;
@@ -1159,6 +1171,83 @@ public class MainActivity extends Activity {
                 dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),
                         (int)(getResources().getDisplayMetrics().heightPixels*.86));
             }
+        }
+
+        private void showRedTeamFindingDialog() {
+            android.content.SharedPreferences prefs=getSharedPreferences("nexus_red_team",MODE_PRIVATE);
+            EditText title=new EditText(MainActivity.this); title.setSingleLine(true);
+            title.setTextColor(Color.WHITE); title.setHint("Finding title"); title.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            EditText endpoint=new EditText(MainActivity.this); endpoint.setSingleLine(true);
+            endpoint.setTextColor(Color.WHITE); endpoint.setHint("Affected URL / endpoint (optional)"); endpoint.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            EditText evidence=new EditText(MainActivity.this); evidence.setTextColor(Color.WHITE);
+            evidence.setHint("Observed behaviour and reproducible evidence (redact secrets)"); evidence.setMinLines(3); evidence.setGravity(Gravity.TOP);
+            evidence.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            EditText remediation=new EditText(MainActivity.this); remediation.setTextColor(Color.WHITE);
+            remediation.setHint("Recommended remediation"); remediation.setMinLines(2); remediation.setGravity(Gravity.TOP);
+            remediation.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            RadioGroup severity=new RadioGroup(MainActivity.this); severity.setOrientation(RadioGroup.HORIZONTAL);
+            String[] levels={"Info","Low","Medium","High","Critical"};
+            for(int i=0;i<levels.length;i++){RadioButton b=new RadioButton(MainActivity.this);b.setId(5200+i);b.setText(levels[i]);b.setTextColor(Color.WHITE);severity.addView(b);}
+            severity.check(5202);
+            LinearLayout form=new LinearLayout(MainActivity.this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding((int)d(14),(int)d(8),(int)d(14),(int)d(8));
+            form.addView(title);form.addView(endpoint);form.addView(nexusLabel("SEVERITY",9,Color.rgb(255,95,120),true));form.addView(severity);form.addView(evidence);form.addView(remediation);
+            ScrollView scroller=new ScrollView(MainActivity.this);scroller.addView(form);
+            new AlertDialog.Builder(MainActivity.this).setTitle("Record verified finding").setView(scroller)
+                    .setNegativeButton("Cancel",null).setPositiveButton("Save finding",(dialog,which)->{
+                        String findingTitle=title.getText().toString().trim();
+                        String proof=evidence.getText().toString().trim();
+                        if(findingTitle.isEmpty()||proof.isEmpty()){
+                            showNexusMessage("FINDING NOT SAVED","A title and observed evidence are required. Do not record unverified scanner guesses as confirmed findings.","CLOSE");return;
+                        }
+                        try{
+                            JSONArray findings=new JSONArray(prefs.getString("findings_json","[]"));
+                            JSONObject item=new JSONObject();
+                            item.put("title",findingTitle);
+                            item.put("endpoint",endpoint.getText().toString().trim());
+                            item.put("severity",levels[Math.max(0,severity.getCheckedRadioButtonId()-5200)]);
+                            item.put("evidence",proof);
+                            item.put("remediation",remediation.getText().toString().trim());
+                            item.put("recorded_at",new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date()));
+                            item.put("validation_status","Operator-recorded; independent retest required");
+                            findings.put(item);
+                            prefs.edit().putString("findings_json",findings.toString()).apply();
+                            showNexusMessage("FINDING RECORDED","Saved finding "+findings.length()+". Review and redact all sensitive evidence before sharing the report.","CLOSE");
+                        }catch(Exception ex){showNexusMessage("SAVE FAILED","The finding could not be saved: "+ex.getMessage(),"CLOSE");}
+                    }).show();
+        }
+
+        private void showRedTeamEngagementReport() {
+            android.content.SharedPreferences prefs=getSharedPreferences("nexus_red_team",MODE_PRIVATE);
+            StringBuilder out=new StringBuilder();
+            out.append("CYBERNEXUS RED TEAM — WEB SECURITY ASSESSMENT REPORT\\n");
+            out.append("Engagement: ").append(prefs.getString("engagement_id","WEB-PT-001")).append("\\n");
+            out.append("Primary target: ").append(prefs.getString("primary_target","Not configured")).append("\\n");
+            out.append("Approved subdomains: ").append(prefs.getString("approved_hosts","None recorded")).append("\\n");
+            out.append("Approved API hosts: ").append(prefs.getString("approved_apis","None recorded")).append("\\n");
+            out.append("Environment: ").append(prefs.getBoolean("production",true)?"Production":"Not confirmed").append("\\n");
+            out.append("Written authorisation confirmed in app: ").append(prefs.getBoolean("authorization_confirmed",false)?"Yes":"No").append("\\n");
+            out.append("Test accounts available: ").append(prefs.getBoolean("test_accounts",false)?"Yes":"Not confirmed").append("\\n");
+            out.append("Generated: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date())).append("\\n\\n");
+            out.append("EXECUTIVE SUMMARY\\n");
+            out.append("This report is an engagement record. It does not imply that all listed test areas were executed or that the target is secure. Attach the actual read-only baseline output and record only reproducible, validated findings.\\n\\n");
+            try{
+                JSONArray findings=new JSONArray(prefs.getString("findings_json","[]"));
+                out.append("RECORDED FINDINGS: ").append(findings.length()).append("\\n");
+                for(int i=0;i<findings.length();i++){
+                    JSONObject f=findings.getJSONObject(i);
+                    out.append("\\n").append(i+1).append(". ").append(f.optString("title","Untitled")).append("\\n");
+                    out.append("Severity: ").append(f.optString("severity","Unrated")).append("\\n");
+                    out.append("Endpoint: ").append(f.optString("endpoint","Not supplied")).append("\\n");
+                    out.append("Evidence: ").append(f.optString("evidence","Not supplied")).append("\\n");
+                    out.append("Remediation: ").append(f.optString("remediation","Not supplied")).append("\\n");
+                    out.append("Validation: ").append(f.optString("validation_status","Unverified")).append("\\n");
+                }
+                if(findings.length()==0)out.append("No findings have been recorded. This is not evidence that the website has no vulnerabilities.\\n");
+            }catch(Exception ex){out.append("Finding store could not be read.\\n");}
+            out.append("\\nCOVERAGE LIMITATIONS\\n");
+            out.append("Automated baseline covers only DNS, TLS certificate metadata, HTTPS HEAD response, selected security headers and four public discovery files on explicitly allowlisted hosts. Authentication, MFA, session management, access control, business logic, injection, XSS, file upload and authenticated API testing require separate operator-led validation with approved test accounts.\\n");
+            out.append("\\nPrepared by CYBERNEXUS RED TEAM. Review evidence, scope and findings with the engagement owner before distribution.");
+            showNexusMessage("ENGAGEMENT REPORT",out.toString(),"CLOSE");
         }
 
         private boolean validHttpsTarget(String raw) {
