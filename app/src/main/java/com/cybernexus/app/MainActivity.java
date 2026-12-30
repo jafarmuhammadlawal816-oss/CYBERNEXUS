@@ -96,6 +96,12 @@ public class MainActivity extends Activity {
         setContentView(nexusView);
     }
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (nexusView != null) nexusView.returnToCommandHome();
+    }
+
     private final class NexusView extends View {
         private SpeechRecognizer speechRecognizer;
         private final Handler voiceHandler = new Handler(Looper.getMainLooper());
@@ -148,6 +154,11 @@ public class MainActivity extends Activity {
             homeHudArtwork = BitmapFactory.decodeResource(getResources(), R.drawable.nexus_home_hud);
             aiEndpoint = getSharedPreferences("nexus", MODE_PRIVATE).getString("worker_url", "");
             refreshNetwork();
+        }
+
+        void returnToCommandHome() {
+            selected = 0;
+            invalidate();
         }
 
         private float d(float v) { return v * density; }
@@ -2568,10 +2579,22 @@ public class MainActivity extends Activity {
             if (value.equals("zoom out twice") || value.equals("zoom out two times")) { openNexusWorldMapAction("zoom_out", "2"); return; }
             if (value.equals("maximum zoom") || value.equals("zoom all the way in") || value.equals("max zoom")) { openNexusWorldMapAction("zoom_max", ""); return; }
             if (value.equals("minimum zoom") || value.equals("zoom all the way out") || value.equals("reset zoom") || value.equals("zoom to world") || value.equals("world view")) { openNexusWorldMapAction("world_view", ""); return; }
-            if (value.equals("move map north") || value.equals("pan north")) { openNexusWorldMapAction("pan", "north"); return; }
-            if (value.equals("move map south") || value.equals("pan south")) { openNexusWorldMapAction("pan", "south"); return; }
-            if (value.equals("move map east") || value.equals("pan east")) { openNexusWorldMapAction("pan", "east"); return; }
-            if (value.equals("move map west") || value.equals("pan west")) { openNexusWorldMapAction("pan", "west"); return; }
+            if (value.equals("move map north") || value.equals("pan north") || value.equals("pan the map north")
+                    || value.equals("move the map north") || value.equals("shift map north") || value.equals("move north")) {
+                openNexusWorldMapAction("pan", "north"); return;
+            }
+            if (value.equals("move map south") || value.equals("pan south") || value.equals("pan the map south")
+                    || value.equals("move the map south") || value.equals("shift map south") || value.equals("move south")) {
+                openNexusWorldMapAction("pan", "south"); return;
+            }
+            if (value.equals("move map east") || value.equals("pan east") || value.equals("pan the map east")
+                    || value.equals("move the map east") || value.equals("shift map east") || value.equals("move east")) {
+                openNexusWorldMapAction("pan", "east"); return;
+            }
+            if (value.equals("move map west") || value.equals("pan west") || value.equals("pan the map west")
+                    || value.equals("move the map west") || value.equals("shift map west") || value.equals("move west")) {
+                openNexusWorldMapAction("pan", "west"); return;
+            }
             if (value.startsWith("show ") && value.endsWith(" on map") && value.length() > 13) {
                 openNexusWorldMap("", "", value.substring(5, value.length() - 7).trim());
                 return;
@@ -2730,6 +2753,7 @@ public class MainActivity extends Activity {
                     break;
                 }
             }
+            command = command.replaceAll("\\s+(please|now)$", "").trim();
 
             // NEXUS PILOT MODE: cinematic command vocabulary mapped to existing,
             // user-visible Android capabilities. This is a session mode, not hidden
@@ -2765,16 +2789,28 @@ public class MainActivity extends Activity {
                     || command.equals("maximum zoom") || command.equals("zoom all the way in") || command.equals("max zoom")
                     || command.equals("minimum zoom") || command.equals("zoom all the way out") || command.equals("reset zoom")
                     || command.equals("zoom to world") || command.equals("world view")
-                    || command.equals("move map north") || command.equals("pan north") || command.equals("move map south")
-                    || command.equals("pan south") || command.equals("move map east") || command.equals("pan east")
-                    || command.equals("move map west") || command.equals("pan west")) {
+                    || command.equals("move map north") || command.equals("pan north")
+                    || command.equals("pan the map north") || command.equals("move the map north")
+                    || command.equals("shift map north") || command.equals("move north")
+                    || command.equals("move map south") || command.equals("pan south")
+                    || command.equals("pan the map south") || command.equals("move the map south")
+                    || command.equals("shift map south") || command.equals("move south")
+                    || command.equals("move map east") || command.equals("pan east")
+                    || command.equals("pan the map east") || command.equals("move the map east")
+                    || command.equals("shift map east") || command.equals("move east")
+                    || command.equals("move map west") || command.equals("pan west")
+                    || command.equals("pan the map west") || command.equals("move the map west")
+                    || command.equals("shift map west") || command.equals("move west")) {
                 handleWorldMapVoiceCommand(command);
                 return;
             }
 
             if (command.equals("engage pilot mode") || command.equals("activate pilot mode")
                     || command.equals("initiate pilot mode") || command.equals("engage autopilot")
-                    || command.equals("pilot mode")) {
+                    || command.equals("activate autopilot") || command.equals("start pilot mode")
+                    || command.equals("enable pilot mode") || command.equals("engage pilot")
+                    || command.equals("activate pilot") || command.equals("initiate pilot")
+                    || command.equals("pilot mode on") || command.equals("pilot mode")) {
                 pilotModeActive = true;
                 updateVoiceStatus("PILOT MODE · ONLINE");
                 speakCommandReply("Pilot mode engaged, Boss. Voice navigation, visual analysis, research and diagnostics are standing by. Sensitive actions still require your approval.");
@@ -2782,7 +2818,8 @@ public class MainActivity extends Activity {
             }
             if (command.equals("stand down") || command.equals("disengage pilot mode")
                     || command.equals("deactivate pilot mode") || command.equals("abort pilot mode")
-                    || command.equals("exit pilot mode")) {
+                    || command.equals("exit pilot mode") || command.equals("pilot mode off")
+                    || command.equals("disable pilot mode")) {
                 pilotModeActive = false;
                 updateVoiceStatus("PILOT MODE · STANDBY");
                 speakCommandReply("Standing down, Boss. Pilot mode is disengaged.");
@@ -2812,9 +2849,20 @@ public class MainActivity extends Activity {
             if (command.equals("open command interface") || command.equals("bring up tactical display")
                     || command.equals("show the command centre") || command.equals("open the command centre")
                     || command.equals("bring up the interface") || command.equals("bring up interface")
-                    || command.equals("show command centre") || command.equals("open command centre")) {
-                NexusAutonomyService.performUserAction(MainActivity.this, NexusAutonomyService.ACTION_OPEN_INTERFACE, "");
-                speakCommandReply("Bringing the CYBERNEXUS command interface forward, Boss.");
+                    || command.equals("show command centre") || command.equals("open command centre")
+                    || command.equals("return to cybernexus") || command.equals("return to the interface")
+                    || command.equals("show the interface")) {
+                boolean opened = NexusAutonomyService.performUserAction(MainActivity.this,
+                        NexusAutonomyService.ACTION_OPEN_INTERFACE, "");
+                if (!opened) {
+                    Intent home = new Intent(MainActivity.this, MainActivity.class);
+                    home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    try { startActivity(home); opened = true; } catch (Exception ignored) { }
+                }
+                speakCommandReply(opened
+                        ? "Bringing the CYBERNEXUS command interface forward, Boss."
+                        : "I couldn't bring the command interface forward. Please check that NEXUS Accessibility is enabled, Boss.");
                 return;
             }
             if (command.startsWith("research ") || command.startsWith("initiate research ")
@@ -2931,6 +2979,8 @@ public class MainActivity extends Activity {
                 showRedTeamConsole();
                 return;
             }
+
+            if (wantedChromeCommand(command) && launchKnownAppPackage("com.android.chrome", "Chrome")) return;
 
             // Route simple app-launch commands to Android instead of sending them to Groq chat.
             String appTarget = null;
@@ -3403,6 +3453,33 @@ public class MainActivity extends Activity {
             } catch (Exception ex) {
                 speakCommandReply("I couldn't open Google Play for " + appName
                         + ", Boss. " + (ex.getMessage() == null ? "Please check that Play Store is available." : ex.getMessage()));
+            }
+        }
+
+        private boolean wantedChromeCommand(String command) {
+            return "open chrome".equals(command) || "launch chrome".equals(command)
+                    || "start app chrome".equals(command) || "open google chrome".equals(command)
+                    || "launch google chrome".equals(command);
+        }
+
+        private boolean launchKnownAppPackage(String packageName, String label) {
+            try {
+                Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                if (launch == null) return false;
+                boolean launched;
+                if (NexusAutonomyService.isEnabled(MainActivity.this)) {
+                    launched = NexusAutonomyService.performUserAction(MainActivity.this,
+                            NexusAutonomyService.ACTION_OPEN_APP, packageName);
+                } else {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launch);
+                    launched = true;
+                }
+                if (launched) updateVoiceStatus("LAUNCHING " + label.toUpperCase(Locale.ROOT));
+                return launched;
+            } catch (Exception ex) {
+                updateVoiceStatus("APP LAUNCH FAILED · " + ex.getMessage());
+                return false;
             }
         }
 
