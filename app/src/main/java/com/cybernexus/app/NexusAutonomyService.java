@@ -117,17 +117,20 @@ public final class NexusAutonomyService extends AccessibilityService {
         String value = intent.getStringExtra(EXTRA_VALUE);
         boolean ok = false;
         if (ACTION_OPEN_INTERFACE.equals(action)) ok = openInterface();
-        else if (ACTION_OPEN_APP.equals(action)) { openApp(value); ok = true; }
+        else if (ACTION_OPEN_APP.equals(action)) ok = openAppAndReport(value);
         else if (ACTION_TAP_TEXT.equals(action)) ok = tapVisibleText(value);
         else if (ACTION_TYPE_TEXT.equals(action)) ok = typeIntoFocusedField(value);
         else if (ACTION_SCROLL.equals(action)) ok = scroll(value);
         else if (ACTION_BACK.equals(action)) ok = performGlobalAction(GLOBAL_ACTION_BACK);
         else if (ACTION_FIND_SEARCH_FIELD.equals(action)) ok = focusSearchField();
         else if (ACTION_OPEN_FIRST_VIDEO.equals(action)) ok = openFirstVideoResult();
-        if (!ok && (ACTION_TAP_TEXT.equals(action) || ACTION_TYPE_TEXT.equals(action)
-                || ACTION_SCROLL.equals(action) || ACTION_BACK.equals(action)
-                || ACTION_FIND_SEARCH_FIELD.equals(action) || ACTION_OPEN_FIRST_VIDEO.equals(action))) {
-            recordError("Android received the command, but could not complete it on the current screen.");
+        if (!ok) {
+            String detail = getSharedPreferences("nexus", MODE_PRIVATE)
+                    .getString("autonomy_last_error", "");
+            if (detail == null || detail.trim().isEmpty()) {
+                recordError("Android received the " + (action == null ? "screen" : action)
+                        + " command, but could not complete it. Check that NEXUS Android Autonomy is enabled in Accessibility settings.");
+            }
         }
         return START_NOT_STICKY;
     }
