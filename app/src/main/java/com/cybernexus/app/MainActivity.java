@@ -2931,19 +2931,15 @@ public class MainActivity extends Activity {
                 }
 
                 android.net.Uri phoneUri = android.net.Uri.fromParts("tel", number.trim(), null);
-                android.telecom.TelecomManager telecom =
-                        (android.telecom.TelecomManager) getSystemService(Context.TELECOM_SERVICE);
-                if (telecom != null) {
-                    // TelecomManager.placeCall requests an actual outgoing call through
-                    // Android Telecom; it does not intentionally open a prefilled dial pad.
-                    telecom.placeCall(phoneUri, new android.os.Bundle());
-                } else {
-                    // Compatibility fallback still requests ACTION_CALL, never ACTION_DIAL.
-                    Intent call = new Intent(Intent.ACTION_CALL, phoneUri);
-                    startActivity(call);
-                }
-                updateVoiceStatus("PLACING CALL · " + contactName.toUpperCase(Locale.ROOT));
-                speakReply("Calling " + contactName + " now, Boss.");
+                // Use Android's explicit CALL action. TelecomManager.placeCall can be
+                // routed to an OEM dialer confirmation screen on some Android 10 builds.
+                // ACTION_CALL requests the outgoing call directly and is protected by
+                // the runtime CALL_PHONE permission checked above.
+                Intent call = new Intent(Intent.ACTION_CALL, phoneUri);
+                call.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(call);
+                updateVoiceStatus("CALL REQUEST SENT · " + contactName.toUpperCase(Locale.ROOT));
+                speakReply("Call request sent to " + contactName + ", Boss.");
             } catch (SecurityException ex) {
                 speakCommandReply("Android blocked the direct call, Boss. Check that CYBERNEXUS has Phone permission enabled in Android settings.");
             } catch (Exception ex) {
