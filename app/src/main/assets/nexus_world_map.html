@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEXUS WORLD</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+html,body,#map{height:100%;width:100%;margin:0;background:#05070d;color:#eef4fa;font-family:Arial,sans-serif}
+#map{position:absolute;inset:0}
+.hud{position:absolute;z-index:1000;left:12px;right:12px;top:12px;background:rgba(5,9,17,.94);border:1px solid #b52b43;border-radius:12px;padding:12px;box-shadow:0 8px 28px #0009}
+.brand{font-size:12px;letter-spacing:3px;color:#ff5268;font-weight:bold;margin-bottom:8px}
+.row{display:flex;gap:7px}
+input{min-width:0;flex:1;background:#111a27;border:1px solid #34465b;border-radius:7px;padding:11px;color:#fff;font-size:14px}
+button{background:#9d1530;border:1px solid #ff5268;color:white;border-radius:7px;padding:10px 12px;font-weight:bold}
+#status{font-size:12px;line-height:1.4;color:#c8d7e6;margin-top:8px}
+#route{font-size:13px;color:#70e4ff;margin-top:5px;font-weight:bold}
+.layers{position:absolute;z-index:1000;right:12px;bottom:26px;display:flex;flex-direction:column;gap:7px}
+.layers button{background:rgba(5,9,17,.93);border-color:#3f7289}
+.leaflet-control-attribution{font-size:9px!important}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="hud">
+ <div class="brand">CYBERNEXUS / NEXUS WORLD</div>
+ <div class="row"><input id="place" placeholder="Search any city, town, landmark or country"><button onclick="searchPlace()">GO</button></div>
+ <div id="status">GLOBAL MAP ONLINE · Search a place or request a route by voice.</div>
+ <div id="route"></div>
+</div>
+<div class="layers"><button onclick="setLayer('street')">STREET</button><button onclick="setLayer('satellite')">SATELLITE</button><button onclick="setLayer('terrain')">TERRAIN</button><button onclick="map.setView([20,0],2)">WORLD VIEW</button></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map',{zoomControl:true}).setView([9.082,8.6753],6);
+const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
+const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
+const terrain=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap, © OpenStreetMap contributors'});
+let active=street,markers=[],routeLayer=null;
+street.addTo(map);
+function status(s){document.getElementById('status').textContent=s}
+function setLayer(name){map.removeLayer(active);active=name==='satellite'?satellite:name==='terrain'?terrain:street;active.addTo(map);status(name.toUpperCase()+' LAYER ACTIVE')}
+function clearRoute(){markers.forEach(m=>map.removeLayer(m));markers=[];if(routeLayer){map.removeLayer(routeLayer);routeLayer=null}document.getElementById('route').textContent=''}
+async function geocode(q){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);const r=await fetch(u,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('Place search service returned HTTP '+r.status);const a=await r.json();if(!a.length)throw new Error('Could not find '+q);return {lat:+a[0].lat,lon:+a[0].lon,name:a[0].display_name}}
+async function searchPlace(){const q=document.getElementById('place').value.trim();if(!q)return;status('Searching global place index…');try{const p=await geocode(q);clearRoute();map.setView([p.lat,p.lon],13);markers.push(L.marker([p.lat,p.lon]).addTo(map).bindPopup(p.name).openPopup());status('LOCATION FOUND · '+p.name)}catch(e){status(e.message)}}
+async function showRoute(origin,destination){status('Locating origin and destination…');document.getElementById('route').textContent='';try{const a=await geocode(origin);await new Promise(r=>setTimeout(r,1100));const b=await geocode(destination);status('Calculating driving route…');const u='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';const response=await fetch(u);if(!response.ok)throw new Error('Routing service returned HTTP '+response.status);const data=await response.json();if(data.code!=='Ok'||!data.routes||!data.routes.length)throw new Error('No driving route was returned for these locations');const r=data.routes[0],km=r.distance/1000,mins=Math.round(r.duration/60);clearRoute();routeLayer=L.geoJSON(r.geometry,{style:{color:'#ff3658',weight:5,opacity:.95}}).addTo(map);markers.push(L.marker([a.lat,a.lon]).addTo(map).bindPopup('START · '+origin),L.marker([b.lat,b.lon]).addTo(map).bindPopup('DESTINATION · '+destination));map.fitBounds(routeLayer.getBounds(),{padding:[35,35]});const time=mins>=60?Math.floor(mins/60)+' h '+(mins%60)+' min':mins+' min';document.getElementById('route').textContent=km.toFixed(1)+' km  ·  approx. '+time+' driving';status('ROUTE READY · '+origin+' → '+destination+' · Estimate excludes live traffic and stops')}catch(e){status('ROUTE UNAVAILABLE · '+e.message)}}
+window.NEXUS_MAP={showRoute,searchPlace,search:q=>{document.getElementById('place').value=q;searchPlace()},setLayer};
+</script>
+</body></html>
