@@ -1114,6 +1114,11 @@ public class MainActivity extends Activity {
             run.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
             LinearLayout.LayoutParams runLp=new LinearLayout.LayoutParams(-1,(int)d(48));
             runLp.topMargin=(int)d(7); shell.addView(run,runLp);
+            Button guided = new Button(MainActivity.this);
+            guided.setText("GUIDED AUTHENTICATED TEST WORKBENCH"); guided.setAllCaps(false); guided.setTextColor(Color.WHITE);
+            guided.setBackground(nexusSurface(Color.rgb(75,24,38),Color.rgb(255,95,120)));
+            LinearLayout.LayoutParams guidedLp=new LinearLayout.LayoutParams(-1,(int)d(48));
+            guidedLp.topMargin=(int)d(7); shell.addView(guided,guidedLp);
             Button finding = new Button(MainActivity.this);
             finding.setText("RECORD VERIFIED FINDING"); finding.setAllCaps(false); finding.setTextColor(Color.WHITE);
             finding.setBackground(nexusSurface(Color.rgb(55,20,35),Color.rgb(190,55,85)));
@@ -1136,6 +1141,7 @@ public class MainActivity extends Activity {
                     .putBoolean("authorization_confirmed",authorization.isChecked())
                     .putString("engagement_id","WEB-PT-001")
                     .apply();
+            guided.setOnClickListener(v->showRedTeamGuidedWorkbench());
             finding.setOnClickListener(v->showRedTeamFindingDialog());
             reportButton.setOnClickListener(v->showRedTeamEngagementReport());
             save.setOnClickListener(v->{
@@ -1176,6 +1182,57 @@ public class MainActivity extends Activity {
                 dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),
                         (int)(getResources().getDisplayMetrics().heightPixels*.86));
             }
+        }
+
+        private void showRedTeamGuidedWorkbench() {
+            android.content.SharedPreferences prefs=getSharedPreferences("nexus_red_team",MODE_PRIVATE);
+            final String[] ids={"AUTH-01","AUTH-02","AUTH-03","SESS-01","SESS-02","ACCESS-01","ACCESS-02","API-01","API-02","INPUT-01","INPUT-02","UPLOAD-01"};
+            final String[] names={"Login and account protection","MFA and recovery flow","Password reset","Session lifecycle and cookies","Logout and session invalidation","Role-based access control","Object-level authorisation","API authentication","API authorisation","Input validation","XSS output encoding","File upload controls"};
+            final String[] steps={
+                "Use an approved test account. Check valid/invalid login responses, generic errors and documented rate limits. No password guessing or real-user testing.",
+                "Check MFA enrolment, challenge and recovery using the test account. Do not bypass MFA or access another person's account.",
+                "Request a reset only for the test account. Check token expiry, single-use behaviour and session invalidation. Never share reset codes.",
+                "Inspect your own session only. Review Secure, HttpOnly and SameSite cookie attributes, timeouts and session rotation. Redact tokens.",
+                "Log out, then verify your own old session cannot access a protected page or API. Never capture or share session cookies.",
+                "Compare approved low-privilege and admin test accounts. Confirm each role can access only documented functions. Do not change production data.",
+                "Use two approved test accounts and disposable records. Verify one account cannot read or modify the other's records. Stop if unrelated data appears.",
+                "Use approved API documentation and a test account. Check missing, expired and invalid credentials are rejected and tokens are appropriately scoped. No token guessing.",
+                "Use two approved test identities and documented API routes. Verify object/function permissions without bulk enumeration or accessing unrelated data.",
+                "Use benign non-executable marker strings in approved fields. Check validation, type/length limits and safe errors. No command execution or destructive payloads.",
+                "Use harmless text markers only. Verify contextual output encoding. No script execution, cookie theft or persistent content.",
+                "Only if explicitly in scope, use an inert file in a designated test area. Review type/size validation and storage access. No executable or sensitive uploads."
+            };
+            LinearLayout list=new LinearLayout(MainActivity.this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding((int)d(12),(int)d(8),(int)d(12),(int)d(8));
+            TextView intro=nexusLabel("OPERATOR-LED TEST PLAN. NEXUS sends no authenticated test requests from this screen. Use only approved test accounts and disposable records; redact secrets from evidence.",11,Color.WHITE,false);
+            intro.setPadding(0,0,0,(int)d(10));list.addView(intro);
+            for(int i=0;i<ids.length;i++){
+                final int n=i;
+                LinearLayout item=new LinearLayout(MainActivity.this);item.setOrientation(LinearLayout.VERTICAL);item.setPadding((int)d(10),(int)d(8),(int)d(10),(int)d(8));
+                item.setBackground(nexusSurface(Color.rgb(24,10,19),Color.rgb(82,25,43)));
+                item.addView(nexusLabel(ids[i]+"  /  "+names[i],12,Color.WHITE,true));
+                item.addView(nexusLabel("STATUS: "+prefs.getString("guided_"+ids[i],"NOT RUN"),9,Color.rgb(255,145,165),true));
+                item.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle(ids[n]+" — "+names[n]).setMessage(steps[n])
+                    .setPositiveButton("RECORD RESULT",(x,y)->showRedTeamGuidedResult(ids[n],names[n])).setNegativeButton("Close",null).show());
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=(int)d(7);list.addView(item,lp);
+            }
+            ScrollView scroller=new ScrollView(MainActivity.this);scroller.addView(list);
+            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS GUIDED TEST WORKBENCH").setView(scroller).setPositiveButton("Done",null).create();
+            dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.82));
+        }
+
+        private void showRedTeamGuidedResult(String id,String name) {
+            android.content.SharedPreferences prefs=getSharedPreferences("nexus_red_team",MODE_PRIVATE);
+            String[] statuses={"PASS","NEEDS REVIEW","FAIL","BLOCKED","NOT TESTED"};
+            RadioGroup group=new RadioGroup(MainActivity.this);group.setOrientation(RadioGroup.VERTICAL);
+            for(int i=0;i<statuses.length;i++){RadioButton b=new RadioButton(MainActivity.this);b.setId(6100+i);b.setText(statuses[i]);b.setTextColor(Color.WHITE);group.addView(b);}group.check(6104);
+            EditText evidence=new EditText(MainActivity.this);evidence.setTextColor(Color.WHITE);evidence.setHint("Observed evidence / notes (redact secrets)");evidence.setMinLines(3);evidence.setGravity(Gravity.TOP);
+            LinearLayout form=new LinearLayout(MainActivity.this);form.setOrientation(LinearLayout.VERTICAL);form.addView(group);form.addView(evidence);
+            new AlertDialog.Builder(MainActivity.this).setTitle("Record "+id).setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save",(dlg,which)->{
+                int selected=Math.max(0,group.getCheckedRadioButtonId()-6100);String status=statuses[selected],notes=evidence.getText().toString().trim();
+                if((status.equals("PASS")||status.equals("FAIL"))&&notes.isEmpty()){showNexusMessage("EVIDENCE REQUIRED","PASS or FAIL requires observed evidence. Otherwise select NEEDS REVIEW or NOT TESTED.","CLOSE");return;}
+                prefs.edit().putString("guided_"+id,status).putString("guided_evidence_"+id,notes).apply();
+                showNexusMessage("TEST RESULT SAVED",id+" — "+name+"\nStatus: "+status+"\nOperator-recorded; not an automated NEXUS test.","CLOSE");
+            }).show();
         }
 
         private void showRedTeamFindingDialog() {
