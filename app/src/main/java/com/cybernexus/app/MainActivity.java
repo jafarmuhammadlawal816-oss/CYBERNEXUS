@@ -1152,15 +1152,18 @@ public class MainActivity extends Activity {
                 if(!authorization.isChecked()){authorization.setError("Written authorisation confirmation is required.");return;}
                 if(!production.isChecked()){production.setError("This engagement is configured for production.");return;}
                 List<String> approved=new ArrayList<>();
-                approved.add(URI.create(primary).getHost());
+                String primaryHost=URI.create(primary).getHost().toLowerCase(Locale.ROOT);
+                approved.add(primaryHost);
                 String extra=hosts.getText().toString()+"\n"+apis.getText().toString();
                 for(String line:extra.split("\\r?\\n")) {
-                    String host=line.trim();
+                    String host=line.trim().toLowerCase(Locale.ROOT);
                     if(host.isEmpty()) continue;
-                    if(host.contains("://")||host.contains("/")||host.contains("*")||host.contains("@")||host.contains(" ")) {
-                        showNexusMessage("INVALID SCOPE ENTRY","Enter hostnames only, one per line. Wildcards, paths and URLs are not accepted.", "CLOSE"); return;
+                    if(!validScopeHostname(host)) {
+                        showNexusMessage("INVALID SCOPE ENTRY",
+                                "The scope fields may contain only real hostnames (for example, api.futb.edu.ng), one per line. Remove labels such as production or engagement IDs such as WEB-PT-001. No checks were started.",
+                                "CLOSE"); return;
                     }
-                    approved.add(host);
+                    if(!approved.contains(host)) approved.add(host);
                 }
                 if(approved.size()>21){showNexusMessage("SCOPE TOO LARGE","This mobile baseline is limited to 20 explicitly listed hosts plus the primary website.", "CLOSE");return;}
                 persist.run();
@@ -1250,6 +1253,16 @@ public class MainActivity extends Activity {
             out.append("Automated baseline covers only DNS, TLS certificate metadata, HTTPS HEAD response, selected security headers and four public discovery files on explicitly allowlisted hosts. Authentication, MFA, session management, access control, business logic, injection, XSS, file upload and authenticated API testing require separate operator-led validation with approved test accounts.\\n");
             out.append("\\nPrepared by CYBERNEXUS RED TEAM. Review evidence, scope and findings with the engagement owner before distribution.");
             showNexusMessage("ENGAGEMENT REPORT",out.toString(),"CLOSE");
+        }
+
+        private boolean validScopeHostname(String host) {
+            if(host==null || host.isEmpty() || host.length()>253 || host.startsWith(".") || host.endsWith(".")) return false;
+            String[] labels=host.split("\\.",-1);
+            if(labels.length<2) return false;
+            for(String label:labels) {
+                if(label.isEmpty() || label.length()>63 || !label.matches("[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")) return false;
+            }
+            return true;
         }
 
         private boolean validHttpsTarget(String raw) {
