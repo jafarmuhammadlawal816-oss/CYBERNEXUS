@@ -17,11 +17,13 @@ public class NexusWorldMapActivity extends Activity {
     public static final String EXTRA_ORIGIN = "nexus_world_origin";
     public static final String EXTRA_DESTINATION = "nexus_world_destination";
     public static final String EXTRA_PLACE = "nexus_world_place";
+    public static final String EXTRA_LAYER = "nexus_world_layer";
 
     private WebView webView;
     private String origin = "";
     private String destination = "";
     private String place = "";
+    private String layer = "street";
     private TextToSpeech routeSpeaker;
 
     @Override protected void onCreate(Bundle state) {
@@ -34,9 +36,11 @@ public class NexusWorldMapActivity extends Activity {
         origin = getIntent().getStringExtra(EXTRA_ORIGIN);
         destination = getIntent().getStringExtra(EXTRA_DESTINATION);
         place = getIntent().getStringExtra(EXTRA_PLACE);
+        layer = getIntent().getStringExtra(EXTRA_LAYER);
         if (origin == null) origin = "";
         if (destination == null) destination = "";
         if (place == null) place = "";
+        if (layer == null) layer = "street";
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(5, 7, 13));
@@ -74,6 +78,9 @@ public class NexusWorldMapActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if ("satellite".equals(layer) || "terrain".equals(layer)) {
+                    view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.setLayer(" + JSONObject.quote(layer) + ")", null);
+                }
                 if (!origin.isEmpty() && !destination.isEmpty()) {
                     view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.showRoute("
                             + JSONObject.quote(origin) + "," + JSONObject.quote(destination) + ")", null);
