@@ -102,6 +102,7 @@ public final class NexusAutonomyService extends AccessibilityService {
                     .putString("autonomy_screen_package", packageName)
                     .putLong("autonomy_screen_updated", System.currentTimeMillis()).apply();
             handlePlayStoreInstallScreen(root, lastScreenSummary);
+            handlePendingCallConfirmation(root, lastScreenSummary, packageName);
         } finally {
             root.recycle();
         }
@@ -125,6 +126,71 @@ public final class NexusAutonomyService extends AccessibilityService {
             recordError("Android received the command, but could not complete it on the current screen.");
         }
         return START_NOT_STICKY;
+    }
+
+    private void handlePendingCallConfirmation(AccessibilityNodeInfo root, String visibleText,
+                                               String packageName) {
+        android.content.SharedPreferences prefs = getSharedPreferences("nexus", MODE_PRIVATE);
+        if (!prefs.getBoolean("call_confirmation_pending", false)) return;
+        long expires = prefs.getLong("call_confirmation_expires", 0L);
+        if (System.currentTimeMillis() > expires) {
+            prefs.edit().putBoolean("call_confirmation_pending", false)
+                    .putString("call_confirmation_status", "Timed out; no call button was pressed").apply();
+            return;
+        }
+        String pkg = packageName == null ? "" : packageName.toLowerCase(Locale.ROOT);
+        if (!pkg.contains("dialer") && !pkg.contains("phone")) return;
+
+        String contact = prefs.getString("call_confirmation_contact", "").trim().toLowerCase(Locale.ROOT);
+        String number = prefs.getString("call_confirmation_number", "").replaceAll("[^0-9+]", "");
+        String screen = visibleText == null ? "" : visibleText.toLowerCase(Locale.ROOT);
+        String screenDigits = screen.replaceAll("[^0-9+]", "");
+        boolean identityVisible = (!contact.isEmpty() && screen.contains(contact))
+                || (!number.isEmpty() && screenDigits.contains(number));
+        if (!identityVisible) return;
+
+        if (tapConfirmedCallButton(root, 0)) {
+            prefs.edit().putBoolean("call_confirmation_pending", false)
+                    .putString("call_confirmation_status", "Matched contact and tapped the dialer's Call button").apply();
+        }
+    }
+
+    private boolean tapConfirmedCallButton(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 35) return false;
+        CharSequence rawText = node.getText();
+        CharSequence rawDesc = node.getContentDescription();
+        String label = ((rawText == null ? "" : rawText.toString()) + " "
+                + (rawDesc == null ? "" : rawDesc.toString())).trim().toLowerCase(Locale.ROOT);
+        boolean exactCallControl = label.equals("call") || label.equals("voice call")
+                || label.equals("place call") || label.equals("make call")
+                || label.equals("call now") || label.equals("dial");
+        if (exactCallControl && node.isVisibleToUser() && node.isEnabled()) {
+            AccessibilityNodeInfo current = node;
+            for (int i = 0; i < 6 && current != null; i++) {
+                if (current.isClickable() && current.isEnabled()
+                        && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                current = current.getParent();
+            }
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            node.getBoundsInScreen(bounds);
+            if (!bounds.isEmpty() && android.os.Build.VERSION.SDK_INT >= 24) {
+                android.graphics.Path path = new android.graphics.Path();
+                path.moveTo(bounds.centerX(), bounds.centerY());
+                android.accessibilityservice.GestureDescription gesture =
+                        new android.accessibilityservice.GestureDescription.Builder()
+                                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 90))
+                                .build();
+                if (dispatchGesture(gesture, null, null)) return true;
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            boolean clicked = tapConfirmedCallButton(child, depth + 1);
+            child.recycle();
+            if (clicked) return true;
+        }
+        return false;
     }
 
     private void handlePlayStoreInstallScreen(AccessibilityNodeInfo root, String visibleText) {
