@@ -1527,12 +1527,7 @@ public class MainActivity extends Activity {
                     || nativeCommand.startsWith("start app ")
                     || nativeCommand.equals("go back") || nativeCommand.equals("press back")
                     || nativeCommand.equals("back")
-                    || nativeCommand.equals("open red team")
-                    || nativeCommand.equals("start red team")
-                    || nativeCommand.equals("open red team console")
-                    || nativeCommand.equals("start red team console")
-                    || nativeCommand.equals("penetration testing")
-                    || nativeCommand.equals("run security assessment")) {
+                    || isRedTeamModuleCommand(nativeCommand)) {
                 processVoiceCommand(message);
                 return;
             }
@@ -2077,6 +2072,24 @@ public class MainActivity extends Activity {
                     .show();
         }
 
+        private boolean isRedTeamModuleCommand(String command) {
+            if (command == null) return false;
+            String value = command.trim().toLowerCase(Locale.ROOT)
+                    .replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+            return value.equals("red team") || value.equals("open red team")
+                    || value.equals("start red team") || value.equals("open the red team")
+                    || value.equals("start the red team") || value.equals("open read team")
+                    || value.equals("open team") || value.equals("start team")
+                    || value.equals("open the team") || value.equals("start the team")
+                    || value.equals("red team console") || value.equals("open red team console")
+                    || value.equals("start red team console") || value.equals("open security testing")
+                    || value.equals("open penetration testing") || value.equals("start penetration testing")
+                    || value.equals("penetration testing") || value.equals("run penetration test")
+                    || value.equals("start a penetration test") || value.equals("run security assessment")
+                    || value.equals("start security assessment") || value.equals("start a security assessment")
+                    || value.equals("open security assessment");
+        }
+
         private void processVoiceCommand(String spoken) {
             String phrase = normaliseVoice(spoken);
             if (phrase.isEmpty()) return;
@@ -2216,9 +2229,7 @@ public class MainActivity extends Activity {
 
             // Route CYBERNEXUS modules before generic Android app launching.
             // RED TEAM is an in-app module, not an installed Android app.
-            if (command.equals("open red team") || command.equals("start red team")
-                    || command.equals("open red team console") || command.equals("start red team console")
-                    || command.equals("penetration testing") || command.equals("run security assessment")) {
+            if (isRedTeamModuleCommand(command)) {
                 selected = 5;
                 invalidate();
                 showRedTeamConsole();
