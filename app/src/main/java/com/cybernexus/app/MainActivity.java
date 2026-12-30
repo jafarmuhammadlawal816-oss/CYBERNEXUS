@@ -3417,11 +3417,27 @@ public class MainActivity extends Activity {
             speakReply(spokenAction + ", Boss.");
         }
 
+        private void retryPlayStoreSearch(String appName, int attempt) {
+            if (NexusAutonomyService.isConnected()) {
+                openPlayStoreSearch(appName);
+                return;
+            }
+            if (attempt >= 20) {
+                speakCommandReply("Boss, NEXUS Android Autonomy is enabled, but Android has not connected its control service yet. I did not open Settings or change your configuration. Please reopen CYBERNEXUS and try again.");
+                return;
+            }
+            voiceHandler.postDelayed(() -> retryPlayStoreSearch(appName, attempt + 1), 300);
+        }
+
         private void openPlayStoreSearch(String requestedName) {
             String appName = requestedName == null ? "" : requestedName.trim();
-            if (!NexusAutonomyService.isEnabled(MainActivity.this)
-                    || !NexusAutonomyService.isConnected()) {
-                openAutonomyAccessibilitySettings("Play Store installation automation needs the NEXUS Android Autonomy service connected.");
+            if (!NexusAutonomyService.isEnabled(MainActivity.this)) {
+                speakCommandReply("Boss, Android is not reporting NEXUS Android Autonomy as enabled. I won't open Settings automatically. Please check the service switch and try again.");
+                return;
+            }
+            if (!NexusAutonomyService.isConnected()) {
+                updateVoiceStatus("RECONNECTING · ANDROID CONTROL");
+                retryPlayStoreSearch(appName, 0);
                 return;
             }
             if (appName.isEmpty()) {
