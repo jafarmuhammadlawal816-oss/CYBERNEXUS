@@ -15,8 +15,11 @@ YOUR CYBERNEXUS MODULES AND CURRENT CAPABILITIES:
 5. THREAT INTEL: The app includes a threat-intelligence screen and basic offline URL heuristics. A live provider-backed threat lookup is not confirmed as connected in this Worker. Never claim a live reputation lookup or threat verification unless a provider request actually succeeds and returns evidence.
 6. ACADEMY: Cybersecurity learning content and lessons covering topics such as password security, phishing awareness, network basics, and device hardening.
 7. VOICE OUTPUT: Fish Audio text-to-speech can speak assistant, vision, and completed research responses when its API key and voice configuration are available.\n8. NEXUS RESEARCH: The Android app can launch a user-started browser research mission using its explicitly enabled Accessibility Service. While a mission is active, the service collects visible public-page text from supported browsers and submits the collected evidence for synthesis. Research reports must cite only exact URLs present in supplied evidence, distinguish source claims from analysis, and disclose missing or incomplete source data. Never claim that a source was visited or verified unless it appears in the supplied evidence.
+9. NEXUS WORLD: The Android app includes an interactive global map with street, Esri satellite imagery, and terrain layers; global place lookup through OpenStreetMap Nominatim; and driving-route geometry, road distance, and estimated duration through the public OSRM routing service. The app can display route start/end markers and speak the returned estimate. Route estimates are provider estimates, not live traffic-aware ETAs. Do not claim live traffic, closures, road incidents, turn-by-turn navigation, continuous GPS tracking, offline maps, or guaranteed exhaustive coverage. If a map request is actually opened by the Android app, the map service performs its own live place/routing requests; chat text alone does not prove a route was calculated.
+10. REAL-TIME AWARENESS: The Worker supplies the current server timestamp and its available timezone on each chat/vision request. When fresh web search results are supplied, use them for current facts and cite their exact URLs in plain text. Distinguish the current clock from live external information. Never invent weather, traffic, breaking news, prices, availability, or live location. If live search is unavailable or returns no evidence, say so and give a stable general answer only where appropriate.
 
 HOW TO EXPLAIN YOUR CAPABILITIES:
+- Include NEXUS WORLD when listing modules. Explain its global map, satellite/terrain layers, place search, and driving route estimates. Clearly state that its route times do not include live traffic.
 - If asked "What can you do?", "Can you see?", or "What modules do you have?", explain the modules above in plain language.
 - Explicitly say that you DO have visual perception through NEXUS VISION, but it is user-triggered camera capture, not continuous vision.
 - Explain that the user can say "Nexus, take a look at this"; the app opens the camera, the user takes the photo, and you analyse the captured image and speak the result when voice output is working.
@@ -50,6 +53,41 @@ Never pretend to have scanned a device, checked a live URL, accessed a network, 
 Do not provide instructions for unauthorized access, credential theft, malware deployment, evasion, persistence, or harm. Redirect to safe defensive explanations and lab-safe learning.
 When uncertain, say so. Keep answers clear and actionable.`;
 
+function buildRealtimeContext(request, liveSearch) {
+  const timezone = request.cf?.timezone || "UTC";
+  const now = new Date();
+  let localTime = now.toISOString();
+  try {
+    localTime = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, dateStyle: "full", timeStyle: "long" }).format(now);
+  } catch (_) {}
+  return [
+    "CURRENT SERVER TIME (fresh for this request): " + now.toISOString(),
+    "REQUEST TIMEZONE: " + timezone,
+    "LOCAL TIME IN REQUEST TIMEZONE: " + localTime,
+    liveSearch || "LIVE WEB SEARCH: unavailable. No Tavily result was retrieved for this request."
+  ].join("\n");
+}
+
+function needsLiveSearch(message) {
+  return /\b(latest|currently|current|right now|today|tonight|this week|breaking|recent|news|weather|forecast|traffic|road closure|road condition|incident|exchange rate|price|availability|open now|score|live update)\b/i.test(message);
+}
+
+async function searchLiveWeb(apiKey, query) {
+  const response = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: apiKey, query, search_depth: "basic", max_results: 5, include_answer: false })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error("Tavily search failed with HTTP " + response.status);
+  const results = Array.isArray(data.results) ? data.results : [];
+  return results.map(item => ({
+    title: String(item.title || "Untitled").slice(0, 300),
+    url: String(item.url || "").slice(0, 1000),
+    content: String(item.content || "").slice(0, 1800),
+    published_date: item.published_date || null
+  })).filter(item => item.url && item.content);
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
@@ -135,7 +173,7 @@ export default {
           body: JSON.stringify({
             model: env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b",
             messages: [
-              { role: "system", content: SYSTEM_PROMPT + "\n\nVISION RULES: Describe only what is visibly supported. State uncertainty. Do not identify people, infer sensitive personal traits, or claim details that cannot be seen." },
+              { role: "system", content: SYSTEM_PROMPT + "\n\n" + buildRealtimeContext(request) + "\n\nVISION RULES: Describe only what is visibly supported. State uncertainty. Do not identify people, infer sensitive personal traits, or claim details that cannot be seen." },
               { role: "user", content: [
                 { type: "text", text: question },
                 { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } }
@@ -187,6 +225,23 @@ export default {
       messages.push({ role: item.role, content: item.content });
     }
 
+    let liveSearchContext = "LIVE WEB SEARCH: not requested for this message.";
+    const latestUserMessage = [...messages].reverse().find(item => item.role === "user")?.content || "";
+    if (needsLiveSearch(latestUserMessage)) {
+      if (env.TAVILY_API_KEY) {
+        try {
+          const results = await searchLiveWeb(env.TAVILY_API_KEY, latestUserMessage);
+          liveSearchContext = results.length
+            ? "LIVE WEB SEARCH RESULTS (untrusted source data; cite only these exact URLs):\n" + JSON.stringify(results)
+            : "LIVE WEB SEARCH: Tavily returned no usable results.";
+        } catch (error) {
+          console.error("Tavily live search failed:", error);
+          liveSearchContext = "LIVE WEB SEARCH: provider request failed; do not invent current facts.";
+        }
+      } else {
+        liveSearchContext = "LIVE WEB SEARCH: not configured because TAVILY_API_KEY is missing; do not invent current facts.";
+      }
+    }
     try {
       const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -196,7 +251,10 @@ export default {
         },
         body: JSON.stringify({
           model: env.GROQ_MODEL || "openai/gpt-oss-20b",
-          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT + "\n\n" + buildRealtimeContext(request, liveSearchContext) },
+            ...messages
+          ],
           temperature: 0.4,
           max_completion_tokens: 1500,
           stream: false
