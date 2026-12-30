@@ -18,12 +18,16 @@ public class NexusWorldMapActivity extends Activity {
     public static final String EXTRA_DESTINATION = "nexus_world_destination";
     public static final String EXTRA_PLACE = "nexus_world_place";
     public static final String EXTRA_LAYER = "nexus_world_layer";
+    public static final String EXTRA_MAP_ACTION = "nexus_world_map_action";
+    public static final String EXTRA_MAP_VALUE = "nexus_world_map_value";
 
     private WebView webView;
     private String origin = "";
     private String destination = "";
     private String place = "";
     private String layer = "street";
+    private String mapAction = "";
+    private String mapValue = "";
     private TextToSpeech routeSpeaker;
 
     @Override protected void onCreate(Bundle state) {
@@ -37,10 +41,14 @@ public class NexusWorldMapActivity extends Activity {
         destination = getIntent().getStringExtra(EXTRA_DESTINATION);
         place = getIntent().getStringExtra(EXTRA_PLACE);
         layer = getIntent().getStringExtra(EXTRA_LAYER);
+        mapAction = getIntent().getStringExtra(EXTRA_MAP_ACTION);
+        mapValue = getIntent().getStringExtra(EXTRA_MAP_VALUE);
         if (origin == null) origin = "";
         if (destination == null) destination = "";
         if (place == null) place = "";
         if (layer == null) layer = "street";
+        if (mapAction == null) mapAction = "";
+        if (mapValue == null) mapValue = "";
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(5, 7, 13));
@@ -80,6 +88,13 @@ public class NexusWorldMapActivity extends Activity {
                 super.onPageFinished(view, url);
                 if ("satellite".equals(layer) || "terrain".equals(layer)) {
                     view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.setLayer(" + JSONObject.quote(layer) + ")", null);
+                }
+                if (!mapAction.isEmpty()) {
+                    String script = "window.NEXUS_MAP && window.NEXUS_MAP.command("
+                            + JSONObject.quote(mapAction) + "," + JSONObject.quote(mapValue) + ")";
+                    view.evaluateJavascript(script, null);
+                    mapAction = "";
+                    mapValue = "";
                 }
                 if (!origin.isEmpty() && !destination.isEmpty()) {
                     view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.showRoute("
