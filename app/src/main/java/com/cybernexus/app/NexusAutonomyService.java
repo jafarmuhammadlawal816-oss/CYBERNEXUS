@@ -30,6 +30,7 @@ public final class NexusAutonomyService extends AccessibilityService {
         if (service != null) {
             service.getSharedPreferences("nexus", MODE_PRIVATE).edit().remove("autonomy_last_error").apply();
             if (ACTION_OPEN_INTERFACE.equals(action)) return service.openInterface();
+            if (ACTION_OPEN_APP.equals(action)) return service.openAppAndReport(value);
             if (ACTION_SCROLL.equals(action)) return service.scroll(value);
             if (ACTION_TAP_TEXT.equals(action)) return service.tapVisibleText(value);
             if (ACTION_TYPE_TEXT.equals(action)) return service.typeIntoFocusedField(value);
@@ -330,6 +331,14 @@ public final class NexusAutonomyService extends AccessibilityService {
             recordError("Could not bring CYBERNEXUS to the foreground: " + ex.getMessage());
             return false;
         }
+    }
+
+    private boolean openAppAndReport(String packageName) {
+        if (packageName == null || packageName.trim().isEmpty()) return false;
+        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName.trim());
+        if (launch == null) { recordError("No launchable activity found for " + packageName); return false; }
+        try { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch); return true; }
+        catch (Exception ex) { recordError("Could not open app: " + ex.getMessage()); return false; }
     }
 
     private void openApp(String packageName) {
