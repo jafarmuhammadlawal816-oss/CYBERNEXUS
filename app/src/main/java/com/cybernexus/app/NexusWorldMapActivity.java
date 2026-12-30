@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.JsResult;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.graphics.Color;
 import android.view.Window;
 import android.view.WindowManager;
@@ -18,6 +22,7 @@ public class NexusWorldMapActivity extends Activity {
     private String origin = "";
     private String destination = "";
     private String place = "";
+    private TextToSpeech routeSpeaker;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -40,6 +45,31 @@ public class NexusWorldMapActivity extends Activity {
         webView.getSettings().setAllowFileAccess(true);
         webView.getSettings().setAllowContentAccess(false);
         webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        routeSpeaker = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) routeSpeaker.setLanguage(Locale.getDefault());
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                if (message != null && message.startsWith("NEXUS_ROUTE_RESULT|")) {
+                    try {
+                        JSONObject data = new JSONObject(message.substring("NEXUS_ROUTE_RESULT|".length()));
+                        double km = data.optDouble("distanceKm", 0);
+                        int mins = data.optInt("durationMinutes", 0);
+                        String from = data.optString("origin", "origin");
+                        String to = data.optString("destination", "destination");
+                        String duration = mins >= 60 ? (mins / 60) + " hours and " + (mins % 60) + " minutes" : mins + " minutes";
+                        String spoken = "Boss, the estimated driving route from " + from + " to " + to
+                                + " is " + Math.round(km) + " kilometres and approximately " + duration
+                                + ". This estimate does not include live traffic or stops.";
+                        if (routeSpeaker != null) routeSpeaker.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "nexus-world-route");
+                    } catch (Exception ignored) { }
+                    result.confirm();
+                    return true;
+                }
+                result.confirm();
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
@@ -62,6 +92,7 @@ public class NexusWorldMapActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (routeSpeaker != null) { routeSpeaker.stop(); routeSpeaker.shutdown(); routeSpeaker = null; }
         if (webView != null) {
             webView.stopLoading();
             webView.loadUrl("about:blank");
