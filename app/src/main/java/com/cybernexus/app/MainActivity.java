@@ -3527,9 +3527,21 @@ public class MainActivity extends Activity {
                         launched = NexusAutonomyService.performUserAction(MainActivity.this,
                                 NexusAutonomyService.ACTION_OPEN_APP, packageName);
                     } else {
-                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(launch);
-                        launched = true;
+                        launched = false;
+                    }
+                    // If Accessibility is enabled in Settings but Android has not connected
+                    // the service instance yet, do not silently report a successful launch.
+                    // Fall back to the normal launcher intent and let Android surface any
+                    // background-launch restriction instead of swallowing the command.
+                    if (!launched) {
+                        try {
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                            startActivity(launch);
+                            launched = true;
+                        } catch (Exception launchError) {
+                            updateVoiceStatus("APP LAUNCH FAILED · " + launchError.getMessage());
+                        }
                     }
                     if (!launched) return false;
                     updateVoiceStatus("LAUNCHING " + label.toUpperCase(Locale.ROOT));
