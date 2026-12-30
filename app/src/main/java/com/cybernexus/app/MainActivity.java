@@ -1039,78 +1039,151 @@ public class MainActivity extends Activity {
                 showNexusMessage("RED TEAM BUSY", "An assessment is already running. Wait for its report before starting another.", "CLOSE");
                 return;
             }
+            android.content.SharedPreferences prefs = getSharedPreferences("nexus_red_team", MODE_PRIVATE);
             LinearLayout shell = new LinearLayout(MainActivity.this);
             shell.setOrientation(LinearLayout.VERTICAL);
-            int pad = (int)d(16);
+            int pad = (int)d(14);
             shell.setPadding(pad,pad,pad,pad);
             shell.setBackground(nexusSurface(Color.rgb(10,4,11),Color.rgb(150,22,48)));
-            shell.addView(nexusLabel("CYBERNEXUS  /  AUTHORIZED TESTING",9,Color.rgb(255,75,105),true));
-            TextView intro = nexusLabel("Select one authorized target. NEXUS will perform live DNS, TLS, HTTPS or TCP checks and return observed evidence. No exploit payloads are sent.",11,Color.WHITE,false);
+            shell.addView(nexusLabel("CYBERNEXUS  /  RED TEAM WEB ASSESSMENT",10,Color.rgb(255,75,105),true));
+            TextView intro = nexusLabel("Configure an authorised production assessment. Saving configuration does not start scans. The baseline is read-only and limited to the exact hosts you enter.",11,Color.WHITE,false);
             intro.setPadding(0,(int)d(8),0,(int)d(10));
             shell.addView(intro);
-            RadioGroup modes = new RadioGroup(MainActivity.this);
-            modes.setOrientation(RadioGroup.VERTICAL);
-            String[] labels = {"Website security (live DNS + TLS + HTTPS headers)","Network host (19 TCP ports)","Android app self-audit (CYBERNEXUS only)"};
-            for(int i=0;i<labels.length;i++){
-                RadioButton option = new RadioButton(MainActivity.this);
-                option.setId(4100+i); option.setText(labels[i]); option.setTextColor(Color.WHITE); option.setTextSize(12);
-                modes.addView(option);
-            }
-            modes.check(4100);
-            shell.addView(modes);
+
+            ScrollView scroll = new ScrollView(MainActivity.this);
+            LinearLayout fields = new LinearLayout(MainActivity.this);
+            fields.setOrientation(LinearLayout.VERTICAL);
+            fields.setPadding(0,0,0,(int)d(8));
+            scroll.addView(fields);
+            fields.addView(nexusLabel("PRIMARY WEBSITE",9,Color.rgb(255,95,120),true));
             EditText target = new EditText(MainActivity.this);
             target.setSingleLine(true); target.setTextColor(Color.WHITE); target.setHintTextColor(Color.rgb(145,105,120));
-            target.setHint("https://your-authorized-site.example");
+            target.setHint("https://company.example");
             target.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+            target.setText(prefs.getString("primary_target","https://futb.edu.ng"));
             target.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
-            LinearLayout.LayoutParams targetLp = new LinearLayout.LayoutParams(-1,-2);
-            targetLp.topMargin=(int)d(8); shell.addView(target,targetLp);
+            fields.addView(target);
+
+            fields.addView(nexusLabel("EXPLICITLY APPROVED SUBDOMAINS (ONE HOST PER LINE)",9,Color.rgb(255,95,120),true));
+            EditText hosts = new EditText(MainActivity.this);
+            hosts.setTextColor(Color.WHITE); hosts.setHintTextColor(Color.rgb(145,105,120));
+            hosts.setHint("www.company.example\nportal.company.example");
+            hosts.setMinLines(2); hosts.setMaxLines(4); hosts.setGravity(Gravity.TOP);
+            hosts.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            hosts.setText(prefs.getString("approved_hosts",""));
+            hosts.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            fields.addView(hosts);
+
+            fields.addView(nexusLabel("EXPLICITLY APPROVED API HOSTS (ONE HOST PER LINE)",9,Color.rgb(255,95,120),true));
+            EditText apis = new EditText(MainActivity.this);
+            apis.setTextColor(Color.WHITE); apis.setHintTextColor(Color.rgb(145,105,120));
+            apis.setHint("api.company.example");
+            apis.setMinLines(2); apis.setMaxLines(3); apis.setGravity(Gravity.TOP);
+            apis.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            apis.setText(prefs.getString("approved_apis",""));
+            apis.setBackground(nexusSurface(Color.rgb(28,10,20),Color.rgb(120,28,52)));
+            fields.addView(apis);
+
+            CheckBox production = new CheckBox(MainActivity.this);
+            production.setText("Production environment — one-day engagement");
+            production.setTextColor(Color.WHITE); production.setChecked(prefs.getBoolean("production",true));
+            fields.addView(production);
+            CheckBox accounts = new CheckBox(MainActivity.this);
+            accounts.setText("Company-provided test accounts are available");
+            accounts.setTextColor(Color.WHITE); accounts.setChecked(prefs.getBoolean("test_accounts",true));
+            fields.addView(accounts);
             CheckBox authorization = new CheckBox(MainActivity.this);
-            authorization.setTextColor(Color.WHITE); authorization.setTextSize(11);
-            authorization.setText("I own this target or have explicit permission to test it, and I approve the limited checks described above.");
-            authorization.setPadding(0,(int)d(8),0,(int)d(8)); shell.addView(authorization);
+            authorization.setText("I have written authorisation for the exact targets listed above.");
+            authorization.setTextColor(Color.WHITE);
+            authorization.setChecked(prefs.getBoolean("authorization_confirmed",false));
+            fields.addView(authorization);
+
+            fields.addView(nexusLabel("ASSESSMENT WORKSTREAMS",9,Color.rgb(255,95,120),true));
+            fields.addView(nexusLabel("• DNS and TLS certificate review\n• HTTPS response and security headers\n• Public robots.txt, security.txt and sitemap availability\n• Authentication, session, access-control and business-logic review checklist\n• API authentication, authorisation and data-exposure review checklist\n• Evidence, severity, remediation and retest reporting",11,Color.rgb(238,229,233),false));
+            fields.addView(nexusLabel("Authentication and access-control checks are operator-led using approved test accounts. NEXUS does not yet automate login, exploit validation or authenticated API testing.",10,Color.rgb(235,180,105),false));
+            shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+
+            Button save = new Button(MainActivity.this);
+            save.setText("SAVE ASSESSMENT CONFIGURATION"); save.setAllCaps(false); save.setTextColor(Color.WHITE);
+            save.setBackground(nexusSurface(Color.rgb(55,20,35),Color.rgb(190,55,85)));
+            shell.addView(save,new LinearLayout.LayoutParams(-1,(int)d(46)));
             Button run = new Button(MainActivity.this);
-            run.setText("RUN AUTHORIZED ASSESSMENT"); run.setTextColor(Color.WHITE); run.setAllCaps(false);
+            run.setText("RUN READ-ONLY BASELINE CHECKS"); run.setAllCaps(false); run.setTextColor(Color.WHITE);
             run.setBackground(nexusSurface(Color.rgb(145,12,43),Color.rgb(255,76,105)));
-            shell.addView(run,new LinearLayout.LayoutParams(-1,(int)d(48)));
-            modes.setOnCheckedChangeListener((group,id)->{
-                boolean selfAudit=id==4102;
-                target.setVisibility(selfAudit?View.GONE:View.VISIBLE);
-                target.setHint(id==4101?"Single host / IP address (no URL or subnet)":"https://your-authorized-site.example");
-            });
+            LinearLayout.LayoutParams runLp=new LinearLayout.LayoutParams(-1,(int)d(48));
+            runLp.topMargin=(int)d(7); shell.addView(run,runLp);
+
             AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).create();
             dialog.setView(shell,0,0,0,0);
+            Runnable persist=()->prefs.edit()
+                    .putString("primary_target",target.getText().toString().trim())
+                    .putString("approved_hosts",hosts.getText().toString().trim())
+                    .putString("approved_apis",apis.getText().toString().trim())
+                    .putBoolean("production",production.isChecked())
+                    .putBoolean("test_accounts",accounts.isChecked())
+                    .putBoolean("authorization_confirmed",authorization.isChecked())
+                    .putString("engagement_id","WEB-PT-001")
+                    .apply();
+            save.setOnClickListener(v->{
+                if(!validHttpsTarget(target.getText().toString().trim())) {
+                    target.setError("Enter one valid HTTPS website URL."); return;
+                }
+                persist.run();
+                showNexusMessage("ASSESSMENT CONFIGURATION SAVED",
+                        "WEB-PT-001 saved on this device. No scans were started. Add only subdomains and API hosts explicitly listed in the company's written scope.", "CLOSE");
+            });
             run.setOnClickListener(v->{
-                int mode=modes.getCheckedRadioButtonId()-4100;
-                String value=target.getText().toString().trim();
-                if(!authorization.isChecked()){authorization.setError("Confirm authorization before testing.");return;}
-                if(mode!=2&&value.isEmpty()){target.setError("Enter the single authorized target.");return;}
-                dialog.dismiss(); runRedTeamAssessment(mode,value);
+                String primary=target.getText().toString().trim();
+                if(!validHttpsTarget(primary)){target.setError("Enter one valid HTTPS website URL.");return;}
+                if(!authorization.isChecked()){authorization.setError("Written authorisation confirmation is required.");return;}
+                if(!production.isChecked()){production.setError("This engagement is configured for production.");return;}
+                List<String> approved=new ArrayList<>();
+                approved.add(primary);
+                String extra=hosts.getText().toString()+"\n"+apis.getText().toString();
+                for(String line:extra.split("\\r?\\n")) {
+                    String host=line.trim();
+                    if(host.isEmpty()) continue;
+                    if(host.contains("://")||host.contains("/")||host.contains("*")||host.contains("@")||host.contains(" ")) {
+                        showNexusMessage("INVALID SCOPE ENTRY","Enter hostnames only, one per line. Wildcards, paths and URLs are not accepted.", "CLOSE"); return;
+                    }
+                    approved.add(host);
+                }
+                if(approved.size()>21){showNexusMessage("SCOPE TOO LARGE","This mobile baseline is limited to 20 explicitly listed hosts plus the primary website.", "CLOSE");return;}
+                persist.run();
+                dialog.dismiss();
+                runWebsiteBaseline(primary,approved);
             });
             dialog.show();
             if(dialog.getWindow()!=null){
                 dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
                 dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),
-                        (int)(getResources().getDisplayMetrics().heightPixels*.78));
+                        (int)(getResources().getDisplayMetrics().heightPixels*.86));
             }
         }
 
-        private void runRedTeamAssessment(int mode,String target) {
-            redTeamBusy=true; redTeamResult="Assessment in progress…"; invalidate();
+        private boolean validHttpsTarget(String raw) {
+            try {
+                URI uri=new URI(raw);
+                return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost()!=null
+                        && uri.getUserInfo()==null && uri.getPort()<=65535
+                        && uri.getRawQuery()==null && uri.getRawFragment()==null;
+            } catch(Exception ex) { return false; }
+        }
+
+        private void runWebsiteBaseline(String primary,List<String> approvedHosts) {
+            redTeamBusy=true; redTeamResult="Read-only baseline assessment in progress…"; invalidate();
             AlertDialog progress=new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS RED TEAM")
-                    .setMessage("Running the approved, limited assessment…").setCancelable(false).create();
+                    .setMessage("Running bounded DNS, TLS and HTTP configuration checks only against explicitly listed hosts…").setCancelable(false).create();
             progress.show();
             aiExecutor.execute(()->{
                 String report;
-                try { report=RedTeamEngine.run(MainActivity.this,mode,target); }
-                catch(Exception ex) {
-                    report="STATUS: NOT VERIFIED\nAssessment could not complete: "+(ex.getMessage()==null?"unexpected error":ex.getMessage());
-                }
+                try { report=RedTeamEngine.runWebsiteScope(primary,approvedHosts); }
+                catch(Exception ex) { report="STATUS: NOT VERIFIED\nAssessment could not complete: "+(ex.getMessage()==null?"unexpected error":ex.getMessage()); }
                 final String completed=report;
                 runOnUiThread(()->{
                     redTeamBusy=false; redTeamResult=completed; invalidate();
                     if(progress.isShowing())progress.dismiss();
-                    showNexusMessage("NEXUS RED TEAM REPORT",completed,"CLOSE");
+                    showNexusMessage("NEXUS RED TEAM BASELINE REPORT",completed,"CLOSE");
                 });
             });
         }
