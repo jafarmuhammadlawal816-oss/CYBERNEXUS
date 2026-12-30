@@ -39,19 +39,14 @@ public final class NexusAutonomyService extends AccessibilityService {
             if (ACTION_BACK.equals(action)) return service.performGlobalAction(GLOBAL_ACTION_BACK);
             return false;
         }
-        // Accessibility may be system-bound before the app's static reference is
-        // restored. Deliver the command through Android's Service start contract.
-        try {
-            Intent command = new Intent(context, NexusAutonomyService.class);
-            command.setAction(action);
-            command.putExtra(EXTRA_VALUE, value);
-            context.startService(command);
-            return true;
-        } catch (Exception ex) {
-            context.getSharedPreferences("nexus", MODE_PRIVATE).edit()
-                    .putString("autonomy_last_error", "Android could not deliver the screen command to NEXUS Accessibility: " + ex.getMessage()).apply();
-            return false;
-        }
+        // Do not report success merely because Android accepted a service-start
+        // request. An enabled Accessibility component can still be disconnected;
+        // in that state no service instance exists to perform the requested action.
+        context.getSharedPreferences("nexus", MODE_PRIVATE).edit()
+                .putString("autonomy_last_error",
+                        "NEXUS Android Autonomy is enabled but not connected. Reopen Accessibility settings and enable the NEXUS Android Autonomy service.")
+                .apply();
+        return false;
     }
 
     @Override protected void onServiceConnected() {
