@@ -3002,8 +3002,14 @@ public class MainActivity extends Activity {
                 if (telecom == null) {
                     throw new IllegalStateException("Android Telecom service is unavailable.");
                 }
-                // Submit the outgoing call to Android Telecom directly instead of
-                // launching the dialer activity. Preserve the SIM selected by Boss.
+                // Arm a short, one-shot accessibility fallback for OEM dialers that
+                // display the contact but still require their visible Call button.
+                getSharedPreferences("nexus", MODE_PRIVATE).edit()
+                        .putBoolean("call_confirmation_pending", true)
+                        .putString("call_confirmation_contact", contactName == null ? "" : contactName)
+                        .putString("call_confirmation_number", number.trim())
+                        .putLong("call_confirmation_expires", System.currentTimeMillis() + 20000L)
+                        .apply();
                 Bundle callExtras = new Bundle();
                 if (phoneAccount != null) {
                     callExtras.putParcelable(
