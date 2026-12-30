@@ -15,9 +15,23 @@ public final class NexusAutonomyService extends AccessibilityService {
     private static volatile NexusAutonomyService activeInstance;
 
     public static boolean isEnabled(android.content.Context context) {
-        String expected = context.getPackageName() + "/" + NexusAutonomyService.class.getName();
-        String enabled = android.provider.Settings.Secure.getString(context.getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return enabled != null && enabled.toLowerCase(Locale.ROOT).contains(expected.toLowerCase(Locale.ROOT));
+        String enabled = android.provider.Settings.Secure.getString(
+                context.getContentResolver(),
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (enabled == null || enabled.trim().isEmpty()) return false;
+        String expectedPackage = context.getPackageName();
+        String expectedClass = NexusAutonomyService.class.getName();
+        String[] components = enabled.split(":");
+        for (String raw : components) {
+            android.content.ComponentName component =
+                    android.content.ComponentName.unflattenFromString(raw.trim());
+            if (component != null
+                    && expectedPackage.equals(component.getPackageName())
+                    && expectedClass.equals(component.getClassName())) return true;
+        }
+        // Some Android/OEM builds expose a differently cased flattened component string.
+        String expected = expectedPackage + "/" + expectedClass;
+        return enabled.toLowerCase(Locale.ROOT).contains(expected.toLowerCase(Locale.ROOT));
     }
 
     public static boolean isConnected() {
