@@ -2912,10 +2912,76 @@ public class MainActivity extends Activity {
                         + contactName + ".");
                 return;
             }
-            placeCallNow(number, contactName);
+            chooseCallSim(number, contactName);
+        }
+
+        private void chooseCallSim(String number, String contactName) {
+            pendingCallNumber = number;
+            pendingContactName = contactName;
+            if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 737);
+                speakCommandReply("Boss, allow phone state access so I can identify your available SIM cards and let you choose MTN or Airtel.");
+                return;
+            }
+            showCallSimChooser();
+        }
+
+        private void showCallSimChooser() {
+            try {
+                android.telecom.TelecomManager telecom =
+                        (android.telecom.TelecomManager) getSystemService(Context.TELECOM_SERVICE);
+                List<android.telecom.PhoneAccountHandle> handles =
+                        telecom == null ? null : telecom.getCallCapablePhoneAccounts();
+                if (handles == null || handles.isEmpty()) {
+                    speakCommandReply("Boss, Android did not expose any selectable calling SIM. I'll open the normal call flow so you can choose a SIM there.");
+                    placeCallNow(pendingCallNumber, pendingContactName);
+                    return;
+                }
+                if (handles.size() == 1) {
+                    placeCallNow(pendingCallNumber, pendingContactName, handles.get(0));
+                    return;
+                }
+                final ArrayList<android.telecom.PhoneAccountHandle> available = new ArrayList<>(handles);
+                final String[] labels = new String[available.size()];
+                for (int i = 0; i < available.size(); i++) {
+                    android.telecom.PhoneAccount account = telecom.getPhoneAccount(available.get(i));
+                    CharSequence label = account == null ? null : account.getLabel();
+                    String display = label == null ? "SIM " + (i + 1) : label.toString();
+                    if (account != null && account.getAddress() != null
+                            && account.getAddress().getSchemeSpecificPart() != null
+                            && !account.getAddress().getSchemeSpecificPart().isEmpty()) {
+                        display += " · " + account.getAddress().getSchemeSpecificPart();
+                    }
+                    labels[i] = display;
+                }
+                speakCommandReply("Boss, which SIM should I use for " + pendingContactName + "? Choose MTN or Airtel on screen.");
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("CHOOSE CALLING SIM")
+                        .setItems(labels, (dialog, which) -> {
+                            if (which >= 0 && which < available.size()) {
+                                placeCallNow(pendingCallNumber, pendingContactName, available.get(which));
+                            }
+                        })
+                        .setNegativeButton("CANCEL", (dialog, which) -> {
+                            pendingCallNumber = "";
+                            pendingContactName = "";
+                            speakCommandReply("Call cancelled, Boss. No SIM was selected.");
+                        }).show();
+            } catch (SecurityException ex) {
+                speakCommandReply("Boss, Android did not allow NEXUS to read the available SIM accounts. I'll open the normal call flow so you can choose.");
+                placeCallNow(pendingCallNumber, pendingContactName);
+            } catch (Exception ex) {
+                speakCommandReply("I couldn't list your SIM cards, Boss. I'll use Android's normal call selection.");
+                placeCallNow(pendingCallNumber, pendingContactName);
+            }
         }
 
         private void placeCallNow(String number, String contactName) {
+            placeCallNow(number, contactName, null);
+        }
+
+        private void placeCallNow(String number, String contactName,
+                                  android.telecom.PhoneAccountHandle phoneAccount) {
             try {
                 if (number == null || number.trim().isEmpty()) {
                     speakCommandReply("Boss, that contact has no usable phone number. I did not start a call.");
@@ -2936,6 +3002,9 @@ public class MainActivity extends Activity {
                 // ACTION_CALL requests the outgoing call directly and is protected by
                 // the runtime CALL_PHONE permission checked above.
                 Intent call = new Intent(Intent.ACTION_CALL, phoneUri);
+                if (phoneAccount != null) {
+                    call.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, phoneAccount);
+                }
                 call.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(call);
                 updateVoiceStatus("CALL REQUEST SENT · " + contactName.toUpperCase(Locale.ROOT));
@@ -2960,11 +3029,20 @@ public class MainActivity extends Activity {
 
         void onCallPermissionResult(boolean granted) {
             if (granted && !pendingCallNumber.isEmpty()) {
-                placeCallNow(pendingCallNumber, pendingContactName);
+                chooseCallSim(pendingCallNumber, pendingContactName);
+            } else if (!granted) {
                 pendingCallNumber = "";
                 pendingContactName = "";
-            } else if (!granted) {
                 speakCommandReply("Phone permission was denied, Boss. I did not place the call.");
+            }
+        }
+
+        void onPhoneStatePermissionResult(boolean granted) {
+            if (granted && !pendingCallNumber.isEmpty()) {
+                showCallSimChooser();
+            } else if (!granted) {
+                speakCommandReply("Boss, SIM details permission was denied. I'll open Android's normal call flow so you can choose your SIM.");
+                if (!pendingCallNumber.isEmpty()) placeCallNow(pendingCallNumber, pendingContactName);
             }
         }
 
@@ -3387,6 +3465,10 @@ public class MainActivity extends Activity {
         }
         if (requestCode == 736 && nexusView != null) {
             nexusView.onCallPermissionResult(
+                    grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
+        }
+        if (requestCode == 737 && nexusView != null) {
+            nexusView.onPhoneStatePermissionResult(
                     grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
         }
     }
