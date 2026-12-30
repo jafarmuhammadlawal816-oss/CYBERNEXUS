@@ -2725,7 +2725,11 @@ public class MainActivity extends Activity {
         private void processVoiceCommand(String spoken) {
             String phrase = normaliseVoice(spoken);
             if (phrase.isEmpty()) return;
-            if (speechOutputActive) {
+            if (speechOutputActive && (phrase.contains("pilot mode") || phrase.contains("autopilot"))) {
+                // Let an explicit Pilot Mode command interrupt NEXUS speech instead of
+                // being discarded by the speech-output control gate.
+                stopSpeechOutput();
+            } else if (speechOutputActive) {
                 handleSpeechControl(phrase);
                 return;
             }
