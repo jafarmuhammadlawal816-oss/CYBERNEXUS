@@ -336,9 +336,9 @@ public final class NexusAutonomyService extends AccessibilityService {
     private boolean openInterface() {
         try {
             Intent launch = new Intent(this, MainActivity.class);
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            startActivity(launch);
-            return true;
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            return bringActivityForward(launch, "CYBERNEXUS");
         } catch (Exception ex) {
             recordError("Could not bring CYBERNEXUS to the foreground: " + ex.getMessage());
             return false;
@@ -348,9 +348,41 @@ public final class NexusAutonomyService extends AccessibilityService {
     private boolean openAppAndReport(String packageName) {
         if (packageName == null || packageName.trim().isEmpty()) return false;
         Intent launch = getPackageManager().getLaunchIntentForPackage(packageName.trim());
-        if (launch == null) { recordError("No launchable activity found for " + packageName); return false; }
-        try { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch); return true; }
-        catch (Exception ex) { recordError("Could not open app: " + ex.getMessage()); return false; }
+        if (launch == null) {
+            recordError("No launchable activity found for " + packageName);
+            return false;
+        }
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            return bringActivityForward(launch, packageName);
+        } catch (Exception ex) {
+            recordError("Could not open app: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private boolean bringActivityForward(Intent launch, String target) {
+        // Accessibility commands can arrive while another app owns the foreground.
+        // Move to Home first, then launch from a foreground state; Android may silently
+        // suppress a direct background Activity launch on some OEM builds.
+        boolean movedHome = performGlobalAction(GLOBAL_ACTION_HOME);
+        if (!movedHome) {
+            try {
+                startActivity(launch);
+                return true;
+            } catch (Exception ex) {
+                recordError("Could not open " + target + ": " + ex.getMessage());
+                return false;
+            }
+        }
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            try {
+                startActivity(launch);
+            } catch (Exception ex) {
+                recordError("Could not open " + target + " after returning Home: " + ex.getMessage());
+            }
+        }, 250);
+        return true;
     }
 
     private void openApp(String packageName) {
