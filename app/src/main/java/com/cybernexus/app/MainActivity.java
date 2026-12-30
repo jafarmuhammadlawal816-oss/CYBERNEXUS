@@ -854,22 +854,26 @@ public class MainActivity extends Activity {
         }
 
         private void drawAcademy(Canvas c, float w, float h) {
-            text(c,"CYBER ACADEMY",18,91,16,Color.WHITE,true);
-            text(c,"Choose a lesson to open its learning notes",18,110,8,tone(165,105,120),false);
+            text(c,"NEXUS ACADEMY",18,91,16,Color.WHITE,true);
+            text(c,"YOUR PERSONAL AI CYBERSECURITY INSTRUCTOR",18,109,7,tone(165,185,205),true);
+            panel(c,18,120,w-18,164,shade(235,22,5,13));
+            text(c,"✦  ASK NEXUS AI TUTOR",31,140,9,tone(75,220,245),true);
+            text(c,"Lessons · Examples · Quizzes · Study plans",31,153,7,Color.WHITE,false);
+            text(c,"LEARNING MODULES",18,181,7,tone(255,105,125),true);
             String[][] lessons={
-                {"01  PASSWORD SECURITY","Passphrases, password managers and MFA"},
-                {"02  PHISHING AWARENESS","Recognise suspicious messages and links"},
-                {"03  NETWORK BASICS","Routers, Wi-Fi and safe public networks"},
-                {"04  DEVICE HARDENING","Updates, screen locks and app permissions"}
+                {"01  PASSWORD SECURITY","Accounts, passphrases and MFA"},
+                {"02  PHISHING AWARENESS","Spot scams, fake links and social engineering"},
+                {"03  NETWORK BASICS","Wi-Fi, routers, IP addresses and DNS"},
+                {"04  DEVICE HARDENING","Android safety, updates and permissions"}
             };
-            float y=137;
+            float y=190;
             for(int i=0;i<lessons.length;i++){
-                panel(c,18,y,w-18,y+65,shade(220,13,3,9));
-                text(c,lessons[i][0],31,y+25,8,tone(255,55,78),true);
-                text(c,lessons[i][1],31,y+45,7,Color.WHITE,false);
-                y+=76;
+                panel(c,18,y,w-18,y+31,shade(220,13,3,9));
+                text(c,lessons[i][0],29,y+13,7.4f,tone(255,75,95),true);
+                text(c,lessons[i][1],29,y+25,6.2f,Color.WHITE,false);
+                y+=35;
             }
-            text(c,"Tap any lesson to study.",18,y+3,7,tone(165,105,120),false);
+            text(c,"Tap a module to start an AI-guided lesson.",18,Math.min(h-73,y+5),6.5f,tone(165,185,205),false);
         }
 
         private void drawNavigation(Canvas c, float w, float h) {
@@ -1644,14 +1648,104 @@ public class MainActivity extends Activity {
 
         private void showLesson(int index) {
             String[] titles={"Password security","Phishing awareness","Network basics","Device hardening"};
-            String[] notes={
-                "Use a unique passphrase for every account. Store passwords in a reputable password manager. Enable multi-factor authentication, and never share one-time codes.",
-                "Check the full sender address and destination domain. Be cautious with urgency, unexpected attachments and login links. Open important services using a saved bookmark instead of a message link.",
-                "A router connects local devices to other networks. Prefer WPA2-AES or WPA3 Wi-Fi security. Avoid sensitive activity on untrusted public Wi-Fi; use trusted protections and keep sharing disabled.",
-                "Install Android and app updates. Use a strong screen lock. Review app permissions, remove apps you no longer use, and install apps only from trusted sources."
+            String[] starters={
+                "Teach me password security from beginner level. Explain strong passphrases, password managers, multi-factor authentication, common mistakes, and give me a short quiz.",
+                "Teach me phishing awareness from beginner level. Show safe examples of suspicious messages, explain how to inspect links and sender details, and give me a short quiz.",
+                "Teach me networking basics from beginner level: routers, Wi-Fi, IP addresses, DNS, ports and safe home-network practices. Give practical examples and a short quiz.",
+                "Teach me Android device hardening from beginner level. Explain updates, screen locks, app permissions, backups and safe installation habits, then give me a short quiz."
             };
-            new AlertDialog.Builder(MainActivity.this).setTitle(titles[index]).setMessage(notes[index])
-                    .setPositiveButton("Got it",null).show();
+            showAcademyTutor(titles[index],starters[index],true);
+        }
+
+        private void showAcademyTutor(String lessonTitle,String starterQuestion,boolean autoAsk) {
+            if(aiEndpoint==null || aiEndpoint.trim().isEmpty()) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("CONNECT NEXUS AI")
+                        .setMessage("The Academy uses your existing Cloudflare Worker and Groq AI connection. Connect the Worker first, then return to the Academy.")
+                        .setPositiveButton("CONNECT AI",(dialog,which)->configureAiEndpoint())
+                        .setNegativeButton("CLOSE",null).show();
+                return;
+            }
+            LinearLayout content=new LinearLayout(MainActivity.this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            int pad=(int)d(14);
+            content.setPadding(pad,pad,pad,pad);
+            TextView answer=nexusLabel("NEXUS is preparing your lesson…",13,Color.WHITE,false);
+            answer.setPadding(0,0,0,(int)d(12));
+            ScrollView answerScroll=new ScrollView(MainActivity.this);
+            answerScroll.addView(answer,new ScrollView.LayoutParams(-1,-2));
+            LinearLayout.LayoutParams answerParams=new LinearLayout.LayoutParams(-1,0,1f);
+            content.addView(answerScroll,answerParams);
+            EditText question=new EditText(MainActivity.this);
+            question.setText(starterQuestion);
+            question.setHint("Ask your Academy tutor a question…");
+            question.setTextColor(Color.WHITE);
+            question.setHintTextColor(Color.LTGRAY);
+            question.setMinLines(2);
+            question.setMaxLines(4);
+            question.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
+            content.addView(question,new LinearLayout.LayoutParams(-1,-2));
+            Button ask=new Button(MainActivity.this);
+            ask.setText("ASK NEXUS AI");
+            ask.setAllCaps(false);
+            ask.setTextColor(Color.WHITE);
+            ask.setBackground(nexusSurface(Color.rgb(105,18,38),Color.rgb(255,75,105)));
+            LinearLayout.LayoutParams askParams=new LinearLayout.LayoutParams(-1,(int)d(46));
+            askParams.topMargin=(int)d(8);
+            content.addView(ask,askParams);
+            AlertDialog dialog=new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("NEXUS ACADEMY · "+lessonTitle.toUpperCase(Locale.ROOT))
+                    .setView(content).setNegativeButton("CLOSE",null).create();
+            ask.setOnClickListener(v->{
+                String prompt=question.getText().toString().trim();
+                if(prompt.isEmpty()){question.setError("Enter a question for your tutor");return;}
+                if(prompt.length()>2000){question.setError("Keep your question under 2,000 characters");return;}
+                ask.setEnabled(false);
+                answer.setText("NEXUS AI TUTOR\n\nPreparing your lesson…");
+                aiExecutor.execute(()->{
+                    HttpURLConnection connection=null;
+                    try{
+                        connection=(HttpURLConnection)new URL(aiEndpoint.trim()+"/chat").openConnection();
+                        connection.setRequestMethod("POST");
+                        connection.setConnectTimeout(15000);
+                        connection.setReadTimeout(45000);
+                        connection.setDoOutput(true);
+                        connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                        JSONArray messages=new JSONArray();
+                        messages.put(new JSONObject().put("role","system").put("content",
+                                "You are NEXUS ACADEMY, a patient expert instructor inside CYBERNEXUS. Teach cybersecurity and computing clearly, step by step, for the learner's level. Use practical defensive examples, explain unfamiliar terms, include short checkpoints and quizzes when useful. Keep all security instruction lawful, defensive and suitable for authorised labs. Never provide instructions for stealing credentials, compromising real systems, evading detection or harming others. Be encouraging, accurate, and admit uncertainty."));
+                        messages.put(new JSONObject().put("role","user").put("content",
+                                "Academy module: "+lessonTitle+"\nLearner request: "+prompt));
+                        JSONObject payload=new JSONObject().put("messages",messages);
+                        try(OutputStream out=connection.getOutputStream()){
+                            out.write(payload.toString().getBytes("UTF-8"));
+                        }
+                        int code=connection.getResponseCode();
+                        java.io.InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                        StringBuilder body=new StringBuilder();
+                        if(stream!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"))){
+                            String line;while((line=reader.readLine())!=null)body.append(line);
+                        }
+                        JSONObject result=new JSONObject(body.toString());
+                        if(code<200||code>=300)throw new Exception(result.optString("error","AI tutor returned HTTP "+code));
+                        String reply=result.optString("reply","NEXUS did not return a lesson. Please try again.");
+                        runOnUiThread(()->{
+                            answer.setText(reply);
+                            answerScroll.post(()->answerScroll.fullScroll(View.FOCUS_UP));
+                            ask.setEnabled(true);
+                            speakReply(reply);
+                        });
+                    }catch(Exception ex){
+                        String message=ex.getMessage()==null?"Unable to reach the NEXUS AI service.":ex.getMessage();
+                        runOnUiThread(()->{answer.setText("ACADEMY CONNECTION ERROR\n\n"+message+"\n\nCheck that your Cloudflare Worker is deployed and the saved URL is correct.");ask.setEnabled(true);});
+                    }finally{if(connection!=null)connection.disconnect();}
+                });
+            });
+            dialog.show();
+            if(dialog.getWindow()!=null)dialog.getWindow().setLayout(
+                    (int)(getResources().getDisplayMetrics().widthPixels*.94),
+                    (int)(getResources().getDisplayMetrics().heightPixels*.78));
+            if(autoAsk)ask.performClick();
         }
 
         private void configureAiEndpoint() {
@@ -3714,7 +3808,11 @@ public class MainActivity extends Activity {
                 }
                 if(selected==2){refreshNetwork();return true;}
                 if(selected==3){showThreatLookup();return true;}
-                if(selected==4){int idx=Math.min(3,Math.max(0,(int)((y-137)/76)));showLesson(idx);return true;}
+                if(selected==4){
+                    if(y>=118&&y<=165){showAcademyTutor("Personal AI tutor","Create a beginner-friendly cybersecurity learning plan for me. Ask what I already know, then teach me step by step with examples and quizzes.",true);return true;}
+                    if(y>=190&&y<330){int idx=Math.min(3,Math.max(0,(int)((y-190)/35)));showLesson(idx);return true;}
+                    return true;
+                }
                 if(selected==5){showRedTeamConsole();return true;}
                 if(selected==1 && y>300 && y<370){showAiChatInput();return true;}
                 if(selected==1 && y>=378 && y<435){configureAiEndpoint();return true;}
