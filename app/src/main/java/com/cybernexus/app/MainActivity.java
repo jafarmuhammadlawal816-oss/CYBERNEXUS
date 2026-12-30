@@ -3432,8 +3432,16 @@ public class MainActivity extends Activity {
                     String label = labelValue == null ? requestedName : labelValue.toString();
                     Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
                     if (launch == null) return false;
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(launch);
+                    boolean launched;
+                    if (NexusAutonomyService.isEnabled(MainActivity.this)) {
+                        launched = NexusAutonomyService.performUserAction(MainActivity.this,
+                                NexusAutonomyService.ACTION_OPEN_APP, packageName);
+                    } else {
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(launch);
+                        launched = true;
+                    }
+                    if (!launched) return false;
                     updateVoiceStatus("LAUNCHING " + label.toUpperCase(Locale.ROOT));
                     return true;
                 }
