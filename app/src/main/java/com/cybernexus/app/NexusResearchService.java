@@ -242,13 +242,28 @@ public final class NexusResearchService extends AccessibilityService {
      * Check the available application windows before declaring the page unreadable.
      */
     private AccessibilityNodeInfo getBrowserRoot() {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null) {
+        // Do not accept the first minimally readable root: on some Android 10
+        // devices the active root contains only Chrome's toolbar while the actual
+        // web page is exposed through another interactive application window.
+        // Compare all browser roots and retain the one with the most visible text.
+        AccessibilityNodeInfo best = null;
+        int bestLength = -1;
+
+        AccessibilityNodeInfo activeRoot = getRootInActiveWindow();
+        if (activeRoot != null) {
+            CharSequence packageValue = activeRoot.getPackageName();
+            String packageName = packageValue == null ? "" : packageValue.toString();
             StringBuilder sample = new StringBuilder();
-            appendVisibleText(root, sample, 0);
-            if (sample.length() >= 80) return root;
-            root.recycle();
+            appendVisibleText(activeRoot, sample, 0);
+            if ((packageName.isEmpty() || isSupportedBrowser(packageName))
+                    && sample.length() > bestLength) {
+                best = activeRoot;
+                bestLength = sample.length();
+            } else {
+                activeRoot.recycle();
+            }
         }
+
         try {
             List<AccessibilityWindowInfo> windows = getWindows();
             if (windows != null) {
@@ -256,14 +271,26 @@ public final class NexusResearchService extends AccessibilityService {
                     if (window == null || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                     AccessibilityNodeInfo candidate = window.getRoot();
                     if (candidate == null) continue;
+                    CharSequence packageValue = candidate.getPackageName();
+                    String packageName = packageValue == null ? "" : packageValue.toString();
+                    if (!packageName.isEmpty() && !isSupportedBrowser(packageName)) {
+                        candidate.recycle();
+                        continue;
+                    }
                     StringBuilder sample = new StringBuilder();
                     appendVisibleText(candidate, sample, 0);
-                    if (sample.length() >= 80) return candidate;
-                    candidate.recycle();
+                    if (sample.length() > bestLength) {
+                        if (best != null) best.recycle();
+                        best = candidate;
+                        bestLength = sample.length();
+                    } else {
+                        candidate.recycle();
+                    }
                 }
             }
         } catch (Exception ignored) { }
-        return getRootInActiveWindow();
+
+        return best;
     }
 
     private void retryCapture(String status) {
