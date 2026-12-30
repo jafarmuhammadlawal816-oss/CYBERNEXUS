@@ -2528,6 +2528,7 @@ public class MainActivity extends Activity {
                     String route = value.substring(prefix.length()).trim();
                     if (route.endsWith(" by car")) route = route.substring(0, route.length() - 7).trim();
                     if (route.endsWith(" in car")) route = route.substring(0, route.length() - 7).trim();
+                    if (route.endsWith(" in a car")) route = route.substring(0, route.length() - 9).trim();
                     int to = route.indexOf(" to ");
                     if (to > 0 && to + 4 < route.length()) {
                         openNexusWorldMap(route.substring(0, to).trim(), route.substring(to + 4).trim(), "");
