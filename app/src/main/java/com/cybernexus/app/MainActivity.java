@@ -3753,15 +3753,6 @@ public class MainActivity extends Activity {
 
     private boolean resumeVoiceWhenForegrounded = false;
 
-    @Override protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        if (nexusView != null) {
-            nexusView.selected = 0;
-            nexusView.invalidate();
-        }
-    }
-
     @Override protected void onResume() {
         super.onResume();
         if (nexusView != null) {
