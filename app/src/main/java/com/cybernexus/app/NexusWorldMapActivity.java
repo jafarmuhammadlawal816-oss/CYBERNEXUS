@@ -41,6 +41,7 @@ public class NexusWorldMapActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(5, 7, 13));
         webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setUserAgentString(webView.getSettings().getUserAgentString() + " CYBERNEXUS/1.0 (NEXUS WORLD)");
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setAllowFileAccess(true);
         webView.getSettings().setAllowContentAccess(false);
