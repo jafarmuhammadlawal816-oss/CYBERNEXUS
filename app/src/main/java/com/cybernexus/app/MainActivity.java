@@ -2997,18 +2997,23 @@ public class MainActivity extends Activity {
                 }
 
                 android.net.Uri phoneUri = android.net.Uri.fromParts("tel", number.trim(), null);
-                // Use Android's explicit CALL action. TelecomManager.placeCall can be
-                // routed to an OEM dialer confirmation screen on some Android 10 builds.
-                // ACTION_CALL requests the outgoing call directly and is protected by
-                // the runtime CALL_PHONE permission checked above.
-                Intent call = new Intent(Intent.ACTION_CALL, phoneUri);
-                if (phoneAccount != null) {
-                    call.putExtra(android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, phoneAccount);
+                android.telecom.TelecomManager telecom =
+                        (android.telecom.TelecomManager) getSystemService(Context.TELECOM_SERVICE);
+                if (telecom == null) {
+                    throw new IllegalStateException("Android Telecom service is unavailable.");
                 }
-                call.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(call);
-                updateVoiceStatus("CALL REQUEST SENT · " + contactName.toUpperCase(Locale.ROOT));
-                speakReply("Call request sent to " + contactName + ", Boss.");
+                // Submit the outgoing call to Android Telecom directly instead of
+                // launching the dialer activity. Preserve the SIM selected by Boss.
+                Bundle callExtras = new Bundle();
+                if (phoneAccount != null) {
+                    callExtras.putParcelable(
+                            android.telecom.TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
+                            phoneAccount);
+                }
+                telecom.placeCall(phoneUri, callExtras);
+                updateVoiceStatus("CALL REQUEST SUBMITTED · " + contactName.toUpperCase(Locale.ROOT));
+                speakReply("I submitted the call to Android using your selected SIM for "
+                        + contactName + ", Boss.");
             } catch (SecurityException ex) {
                 speakCommandReply("Android blocked the direct call, Boss. Check that CYBERNEXUS has Phone permission enabled in Android settings.");
             } catch (Exception ex) {
