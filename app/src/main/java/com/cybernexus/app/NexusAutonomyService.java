@@ -138,11 +138,13 @@ public final class NexusAutonomyService extends AccessibilityService {
         if (now - lastPlayActionAt < 1800) return;
 
         if ("SEARCH".equals(stage)) {
+            // Do not click the search box containing the query. Find a visible
+            // result title below the Play Store search header and tap its row.
             if (!app.isEmpty() && lower.contains(app.toLowerCase(Locale.ROOT))
-                    && tapExactOrContains(root, app, 0)) {
+                    && tapPlayStoreResult(root, app, 0)) {
                 lastPlayActionAt = now;
                 prefs.edit().putString(PREF_PLAY_INSTALL_STAGE, "LISTING")
-                        .putString(PREF_PLAY_INSTALL_STATUS, "Opening matching app listing").apply();
+                        .putString(PREF_PLAY_INSTALL_STATUS, "Opened matching Google Play result").apply();
             }
             return;
         }
@@ -170,6 +172,57 @@ public final class NexusAutonomyService extends AccessibilityService {
                 prefs.edit().putString(PREF_PLAY_INSTALL_STATUS, "Google Play is processing the installation").apply();
             }
         }
+    }
+
+    private boolean tapPlayStoreResult(AccessibilityNodeInfo node, String target, int depth) {
+        if (node == null || depth > 35) return false;
+        String wanted = target == null ? "" : target.trim().toLowerCase(Locale.ROOT);
+        CharSequence textValue = node.getText();
+        CharSequence descValue = node.getContentDescription();
+        String label = textValue == null ? "" : textValue.toString().trim().toLowerCase(Locale.ROOT);
+        String description = descValue == null ? "" : descValue.toString().trim().toLowerCase(Locale.ROOT);
+        boolean matches = !wanted.isEmpty() && (label.equals(wanted) || description.equals(wanted)
+                || label.startsWith(wanted + " ") || description.startsWith(wanted + " ")
+                || label.contains(wanted) || description.contains(wanted));
+        if (matches && node.isVisibleToUser() && !node.isEditable()) {
+            android.graphics.Rect rootBounds = new android.graphics.Rect();
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) {
+                root.getBoundsInScreen(rootBounds);
+                root.recycle();
+            }
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            node.getBoundsInScreen(bounds);
+            boolean belowSearchHeader = rootBounds.isEmpty()
+                    || bounds.centerY() > rootBounds.top + (int) (rootBounds.height() * 0.10f);
+            if (belowSearchHeader && !bounds.isEmpty()) {
+                AccessibilityNodeInfo current = AccessibilityNodeInfo.obtain(node);
+                for (int i = 0; i < 8 && current != null; i++) {
+                    if (!current.isEditable() && current.isClickable()
+                            && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        current.recycle();
+                        return true;
+                    }
+                    AccessibilityNodeInfo parent = current.getParent();
+                    current.recycle();
+                    current = parent;
+                }
+                android.graphics.Path path = new android.graphics.Path();
+                path.moveTo(bounds.centerX(), bounds.centerY());
+                android.accessibilityservice.GestureDescription gesture =
+                        new android.accessibilityservice.GestureDescription.Builder()
+                                .addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 100)).build();
+                if (dispatchGesture(gesture, null, null)) return true;
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            boolean tapped = tapPlayStoreResult(child, target, depth + 1);
+            child.recycle();
+            if (tapped) return true;
+        }
+        return false;
     }
 
     private boolean tapExactOrContains(AccessibilityNodeInfo node, String target, int depth) {
