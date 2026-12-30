@@ -1215,9 +1215,95 @@ public class MainActivity extends Activity {
                     .setPositiveButton("RECORD RESULT",(x,y)->showRedTeamGuidedResult(ids[n],names[n])).setNegativeButton("Close",null).show());
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=(int)d(7);list.addView(item,lp);
             }
+            Button localScan=new Button(MainActivity.this);
+            localScan.setText("ASSESS VISIBLE INSTALLED ANDROID APPS");
+            localScan.setAllCaps(false);localScan.setTextColor(Color.WHITE);
+            localScan.setBackground(nexusSurface(Color.rgb(105,18,38),Color.rgb(255,95,120)));
+            localScan.setOnClickListener(v->runLocalAndroidAppAssessment());
+            list.addView(localScan,new LinearLayout.LayoutParams(-1,(int)d(48)));
             ScrollView scroller=new ScrollView(MainActivity.this);scroller.addView(list);
             AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setTitle("NEXUS GUIDED TEST WORKBENCH").setView(scroller).setPositiveButton("Done",null).create();
             dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94),(int)(getResources().getDisplayMetrics().heightPixels*.82));
+        }
+
+        private void runLocalAndroidAppAssessment() {
+            if(redTeamBusy) {
+                showNexusMessage("RED TEAM BUSY","Wait for the current assessment to finish.","CLOSE");
+                return;
+            }
+            redTeamBusy=true;
+            redTeamResult="Local Android application inventory in progress…";
+            invalidate();
+            aiExecutor.execute(()->{
+                StringBuilder report=new StringBuilder();
+                int visible=0, declaredDangerous=0, systemApps=0;
+                ArrayList<String> findings=new ArrayList<>();
+                try {
+                    List<android.content.pm.PackageInfo> packages=getPackageManager()
+                            .getInstalledPackages(PackageManager.GET_PERMISSIONS);
+                    for(android.content.pm.PackageInfo info:packages) {
+                        if(info==null || info.applicationInfo==null) continue;
+                        android.content.pm.ApplicationInfo app=info.applicationInfo;
+                        boolean launchable=getPackageManager().getLaunchIntentForPackage(info.packageName)!=null;
+                        if(!launchable) continue;
+                        visible++;
+                        if((app.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0) systemApps++;
+                        String label;
+                        try { label=getPackageManager().getApplicationLabel(app).toString(); }
+                        catch(Exception ignored) { label=info.packageName; }
+                        ArrayList<String> dangerous=new ArrayList<>();
+                        String[] requested=info.requestedPermissions;
+                        int[] flags=info.requestedPermissionsFlags;
+                        if(requested!=null) for(int i=0;i<requested.length;i++) {
+                            try {
+                                android.content.pm.PermissionInfo permission=getPackageManager().getPermissionInfo(requested[i],0);
+                                int protection=permission.protectionLevel & android.content.pm.PermissionInfo.PROTECTION_MASK_BASE;
+                                boolean granted=flags!=null && i<flags.length
+                                        && (flags[i] & android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0;
+                                if(protection==android.content.pm.PermissionInfo.PROTECTION_DANGEROUS) {
+                                    declaredDangerous++;
+                                    dangerous.add(requested[i]+(granted?" [granted]":" [not granted]"));
+                                }
+                            } catch(Exception ignored) { }
+                        }
+                        if(!dangerous.isEmpty() && findings.size()<35) {
+                            report.append("\\n").append(label).append(" (").append(info.packageName).append(")");
+                            for(String permission:dangerous) report.append("\\n  • ").append(permission);
+                            findings.add(label);
+                        }
+                    }
+                    report.insert(0,"NEXUS LOCAL ANDROID APP INVENTORY\\n"
+                            +"Launchable apps visible to this Android installation: "+visible+"\\n"
+                            +"System apps in visible inventory: "+systemApps+"\\n"
+                            +"Dangerous permission declarations found: "+declaredDangerous+"\\n"
+                            +"\\nPERMISSION REVIEW CANDIDATES (declaration is not proof of abuse):");
+                    if(findings.isEmpty()) report.append("\\nNo visible launchable app with a resolvable dangerous permission declaration was found.");
+                    report.append("\\n\\nLIMITATIONS: Android package visibility may hide apps. This checks declared dangerous permissions and grant flags only; it does not inspect app code, private data, network traffic, exploitability or server-side security. No app was modified and no network requests were sent.");
+                } catch(Exception ex) {
+                    report.append("LOCAL APP INVENTORY BLOCKED: ").append(ex.getMessage()==null?"unknown error":ex.getMessage());
+                }
+                final String completed=report.toString();
+                runOnUiThread(()->{
+                    redTeamBusy=false;redTeamResult=completed;invalidate();
+                    showNexusMessage("NEXUS ANDROID APP ASSESSMENT",completed,"CLOSE");
+                    speakReply("Boss, the local Android application inventory is complete. "+visibleSummary(completed));
+                });
+            });
+        }
+
+        private String visibleSummary(String report) {
+            if(report==null) return "I could not produce a report.";
+            String[] lines=report.split("\\n");
+            StringBuilder summary=new StringBuilder();
+            for(String line:lines) {
+                if(line.startsWith("Launchable apps") || line.startsWith("System apps")
+                        || line.startsWith("Dangerous permission declarations")) {
+                    if(summary.length()>0) summary.append(". ");
+                    summary.append(line);
+                }
+            }
+            return summary.length()==0 ? "The assessment was blocked. Please review the on-screen report."
+                    : summary.toString()+". I have displayed the detailed report.";
         }
 
         private void showRedTeamGuidedResult(String id,String name) {
