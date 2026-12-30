@@ -2516,8 +2516,13 @@ public class MainActivity extends Activity {
         }
 
         private void openNexusWorldMapLayer(String layer) {
+            openNexusWorldMapAction("layer", layer);
+        }
+
+        private void openNexusWorldMapAction(String action, String value) {
             Intent intent = new Intent(MainActivity.this, NexusWorldMapActivity.class);
-            intent.putExtra(NexusWorldMapActivity.EXTRA_LAYER, layer);
+            intent.putExtra(NexusWorldMapActivity.EXTRA_MAP_ACTION, action);
+            intent.putExtra(NexusWorldMapActivity.EXTRA_MAP_VALUE, value == null ? "" : value);
             startActivity(intent);
         }
 
@@ -2546,10 +2551,19 @@ public class MainActivity extends Activity {
                 openNexusWorldMapLayer("satellite");
                 return;
             }
-            if (value.equals("show terrain map") || value.equals("switch to terrain view")) {
-                openNexusWorldMapLayer("terrain");
-                return;
-            }
+            if (value.equals("show terrain map") || value.equals("switch to terrain view") || value.equals("activate terrain") || value.equals("terrain mode")) { openNexusWorldMapLayer("terrain"); return; }
+            if (value.equals("switch to street view") || value.equals("show street map") || value.equals("standard map")) { openNexusWorldMapLayer("street"); return; }
+            if (value.equals("zoom in") || value.equals("zoom closer") || value.equals("zoom in closer") || value.equals("magnify map")) { openNexusWorldMapAction("zoom_in", "1"); return; }
+            if (value.equals("zoom in twice") || value.equals("zoom in two times")) { openNexusWorldMapAction("zoom_in", "2"); return; }
+            if (value.equals("zoom in three times") || value.equals("zoom in three levels")) { openNexusWorldMapAction("zoom_in", "3"); return; }
+            if (value.equals("zoom out") || value.equals("zoom farther") || value.equals("zoom out once") || value.equals("make the map smaller")) { openNexusWorldMapAction("zoom_out", "1"); return; }
+            if (value.equals("zoom out twice") || value.equals("zoom out two times")) { openNexusWorldMapAction("zoom_out", "2"); return; }
+            if (value.equals("maximum zoom") || value.equals("zoom all the way in") || value.equals("max zoom")) { openNexusWorldMapAction("zoom_max", ""); return; }
+            if (value.equals("minimum zoom") || value.equals("zoom all the way out") || value.equals("reset zoom") || value.equals("zoom to world") || value.equals("world view")) { openNexusWorldMapAction("world_view", ""); return; }
+            if (value.equals("move map north") || value.equals("pan north")) { openNexusWorldMapAction("pan", "north"); return; }
+            if (value.equals("move map south") || value.equals("pan south")) { openNexusWorldMapAction("pan", "south"); return; }
+            if (value.equals("move map east") || value.equals("pan east")) { openNexusWorldMapAction("pan", "east"); return; }
+            if (value.equals("move map west") || value.equals("pan west")) { openNexusWorldMapAction("pan", "west"); return; }
             if (value.startsWith("show ") && value.endsWith(" on map") && value.length() > 13) {
                 openNexusWorldMap("", "", value.substring(5, value.length() - 7).trim());
                 return;
@@ -2728,7 +2742,20 @@ public class MainActivity extends Activity {
                     || command.equals("open satellite map") || command.equals("show satellite map")
                     || command.equals("switch to satellite view") || command.equals("show satellite view")
                     || command.equals("activate satellite imagery") || command.equals("show terrain map")
-                    || command.equals("switch to terrain view")) {
+                    || command.equals("switch to terrain view") || command.equals("activate terrain")
+                    || command.equals("terrain mode") || command.equals("switch to street view")
+                    || command.equals("show street map") || command.equals("standard map")
+                    || command.equals("zoom in") || command.equals("zoom closer") || command.equals("zoom in closer")
+                    || command.equals("magnify map") || command.equals("zoom in twice") || command.equals("zoom in two times")
+                    || command.equals("zoom in three times") || command.equals("zoom in three levels")
+                    || command.equals("zoom out") || command.equals("zoom farther") || command.equals("zoom out once")
+                    || command.equals("make the map smaller") || command.equals("zoom out twice") || command.equals("zoom out two times")
+                    || command.equals("maximum zoom") || command.equals("zoom all the way in") || command.equals("max zoom")
+                    || command.equals("minimum zoom") || command.equals("zoom all the way out") || command.equals("reset zoom")
+                    || command.equals("zoom to world") || command.equals("world view")
+                    || command.equals("move map north") || command.equals("pan north") || command.equals("move map south")
+                    || command.equals("pan south") || command.equals("move map east") || command.equals("pan east")
+                    || command.equals("move map west") || command.equals("pan west")) {
                 handleWorldMapVoiceCommand(command);
                 return;
             }
@@ -2771,10 +2798,11 @@ public class MainActivity extends Activity {
                 return;
             }
             if (command.equals("open command interface") || command.equals("bring up tactical display")
-                    || command.equals("show the command centre") || command.equals("open the command centre")) {
-                selected = 0;
-                invalidate();
-                speakCommandReply("Command interface online, Boss.");
+                    || command.equals("show the command centre") || command.equals("open the command centre")
+                    || command.equals("bring up the interface") || command.equals("bring up interface")
+                    || command.equals("show command centre") || command.equals("open command centre")) {
+                NexusAutonomyService.performUserAction(MainActivity.this, NexusAutonomyService.ACTION_OPEN_INTERFACE, "");
+                speakCommandReply("Bringing the CYBERNEXUS command interface forward, Boss.");
                 return;
             }
             if (command.startsWith("research ") || command.startsWith("initiate research ")
@@ -2919,12 +2947,6 @@ public class MainActivity extends Activity {
             if (command.equals("run diagnostics") || command.equals("run a diagnostic")
                     || command.equals("run system diagnostics") || command.equals("check system")) {
                 runAvailableDiagnostics();
-                return;
-            }
-            if (command.equals("bring up the interface") || command.equals("bring up interface")
-                    || command.equals("show command centre") || command.equals("open command centre")) {
-                selected = 0;
-                speakCommandReply("Command centre interface is ready, Boss.");
                 return;
             }
             if (command.equals("scan the environment") || command.equals("look around")
