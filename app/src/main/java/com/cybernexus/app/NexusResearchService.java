@@ -54,6 +54,15 @@ public final class NexusResearchService extends AccessibilityService {
     private int captureRetries = 0;
     private boolean scrollingArticle = false;
 
+    // Last observed browser/accessibility state, included in the research failure report.
+    private String lastAccessibilityEventPackage = "none";
+    private String lastActiveRootPackage = "none";
+    private String lastCandidatePackage = "none";
+    private int browserAccessibilityEvents = 0;
+    private int interactiveWindowCount = -1;
+    private int activeRootTextLength = -1;
+    private int bestBrowserRootTextLength = -1;
+
     public static boolean isEnabled(Context context) {
         ComponentName expected = new ComponentName(context, NexusResearchService.class);
         String enabled = android.provider.Settings.Secure.getString(
@@ -134,6 +143,8 @@ public final class NexusResearchService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (!active || event == null || event.getPackageName() == null) return;
         String pkg = event.getPackageName().toString();
+        lastAccessibilityEventPackage = pkg;
+        browserAccessibilityEvents++;
         if (!isSupportedBrowser(pkg)) return;
         int type = event.getEventType();
         if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
@@ -242,23 +253,28 @@ public final class NexusResearchService extends AccessibilityService {
      * Check the available application windows before declaring the page unreadable.
      */
     private AccessibilityNodeInfo getBrowserRoot() {
-        // Do not accept the first minimally readable root: on some Android 10
-        // devices the active root contains only Chrome's toolbar while the actual
-        // web page is exposed through another interactive application window.
-        // Compare all browser roots and retain the one with the most visible text.
         AccessibilityNodeInfo best = null;
         int bestLength = -1;
+        String bestPackage = "none";
+        interactiveWindowCount = -1;
+        activeRootTextLength = -1;
+        bestBrowserRootTextLength = -1;
+        lastActiveRootPackage = "none";
+        lastCandidatePackage = "none";
 
         AccessibilityNodeInfo activeRoot = getRootInActiveWindow();
         if (activeRoot != null) {
             CharSequence packageValue = activeRoot.getPackageName();
             String packageName = packageValue == null ? "" : packageValue.toString();
+            lastActiveRootPackage = packageName.isEmpty() ? "unknown" : packageName;
             StringBuilder sample = new StringBuilder();
             appendVisibleText(activeRoot, sample, 0);
+            activeRootTextLength = sample.length();
             if ((packageName.isEmpty() || isSupportedBrowser(packageName))
                     && sample.length() > bestLength) {
                 best = activeRoot;
                 bestLength = sample.length();
+                bestPackage = packageName.isEmpty() ? "unknown" : packageName;
             } else {
                 activeRoot.recycle();
             }
@@ -266,6 +282,7 @@ public final class NexusResearchService extends AccessibilityService {
 
         try {
             List<AccessibilityWindowInfo> windows = getWindows();
+            interactiveWindowCount = windows == null ? 0 : windows.size();
             if (windows != null) {
                 for (AccessibilityWindowInfo window : windows) {
                     if (window == null || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
@@ -273,6 +290,7 @@ public final class NexusResearchService extends AccessibilityService {
                     if (candidate == null) continue;
                     CharSequence packageValue = candidate.getPackageName();
                     String packageName = packageValue == null ? "" : packageValue.toString();
+                    lastCandidatePackage = packageName.isEmpty() ? "unknown" : packageName;
                     if (!packageName.isEmpty() && !isSupportedBrowser(packageName)) {
                         candidate.recycle();
                         continue;
@@ -283,24 +301,47 @@ public final class NexusResearchService extends AccessibilityService {
                         if (best != null) best.recycle();
                         best = candidate;
                         bestLength = sample.length();
+                        bestPackage = packageName.isEmpty() ? "unknown" : packageName;
                     } else {
                         candidate.recycle();
                     }
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) {
+            lastCandidatePackage = "window-error:" + ex.getClass().getSimpleName();
+        }
 
+        bestBrowserRootTextLength = bestLength;
+        if (best != null && bestPackage.equals("unknown")) {
+            // Keep package diagnostics explicit when Android omits the root package.
+            lastCandidatePackage = "root-package-unavailable";
+        } else if (best != null) {
+            lastCandidatePackage = bestPackage;
+        }
         return best;
+    }
+
+    private String browserDiagnostic() {
+        return "Browser diagnostics: last browser event=" + lastAccessibilityEventPackage
+                + "; browser events=" + browserAccessibilityEvents
+                + "; active root package=" + lastActiveRootPackage
+                + "; active root readable characters=" + activeRootTextLength
+                + "; interactive windows=" + interactiveWindowCount
+                + "; selected browser root=" + lastCandidatePackage
+                + "; selected root readable characters=" + bestBrowserRootTextLength + ".";
     }
 
     private void retryCapture(String status) {
         if (!active) return;
         if (captureRetries >= 10) {
-            finishMission("The browser did not expose readable page content after repeated attempts. Try Chrome with the research page fully loaded.");
+            finishMission("The browser did not expose readable page content after repeated attempts. "
+                    + status + " " + browserDiagnostic()
+                    + " Confirm NEXUS Research accessibility is enabled for Chrome, then retry.");
             return;
         }
         captureRetries++;
-        showResearchNotification(status + " · retry " + captureRetries + "/10");
+        showResearchNotification(status + " · retry " + captureRetries + "/10"
+                + " · " + browserDiagnostic());
         handler.removeCallbacks(captureRunnable);
         handler.postDelayed(captureRunnable, 1800);
     }
