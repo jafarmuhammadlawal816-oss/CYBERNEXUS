@@ -2536,7 +2536,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-            if (value.equals("show it for me on map") || value.equals("show it on the map") || value.equals("show the route on map") || value.equals("display route on map") || value.equals("map it") || value.equals("show route")) {
+            if (value.equals("show it for me on map") || value.equals("show it for me on the map") || value.equals("show it for me in the map") || value.equals("show it on the map") || value.equals("show it in the map") || value.equals("show the route on map") || value.equals("display route on map") || value.equals("map it") || value.equals("show route")) {
                 android.content.SharedPreferences prefs = getSharedPreferences("nexus_world", MODE_PRIVATE);
                 openNexusWorldMap(prefs.getString("last_origin", ""), prefs.getString("last_destination", ""), "");
                 return;
@@ -2717,7 +2717,9 @@ public class MainActivity extends Activity {
                     || command.startsWith("how long will it take to drive from ")
                     || command.startsWith("how long can i travel from ")
                     || command.startsWith("drive from ") || command.startsWith("route from ")
-                    || command.equals("show it for me on map") || command.equals("show it on the map")
+                    || command.equals("show it for me on map") || command.equals("show it for me on the map")
+                    || command.equals("show it for me in the map") || command.equals("show it on the map")
+                    || command.equals("show it in the map")
                     || command.equals("show the route on map") || command.equals("display route on map")
                     || command.equals("map it") || command.equals("show route")
                     || (command.startsWith("show ") && command.endsWith(" on map"))
