@@ -3547,7 +3547,8 @@ public class MainActivity extends Activity {
         }
 
         @Override protected void onDetachedFromWindow() {
-            stopVoiceSession();
+            // Keep the explicit user-started voice session alive while CYBERNEXUS
+            // is temporarily backgrounded and another app is in the foreground.
             super.onDetachedFromWindow();
         }
 
@@ -3686,5 +3687,10 @@ public class MainActivity extends Activity {
             resumeVoiceWhenForegrounded = false;
         }
         super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        if (nexusView != null) nexusView.pauseVoiceSession();
+        super.onDestroy();
     }
 }
