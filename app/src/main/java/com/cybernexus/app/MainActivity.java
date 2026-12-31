@@ -2680,6 +2680,7 @@ public class MainActivity extends Activity {
                     getSharedPreferences("nexus_world", MODE_PRIVATE).edit().putString("last_origin", from).putString("last_destination", to).apply();
                     intent.putExtra(NexusWorldMapActivity.EXTRA_ORIGIN, from);
                     intent.putExtra(NexusWorldMapActivity.EXTRA_DESTINATION, to);
+                    intent.putExtra(NexusWorldMapActivity.EXTRA_LAYER, "3d");
                     speakCommandReply("Calculating the driving route from " + from + " to " + to + ", Boss. The map will display the route and estimated travel time.");
                 } else if (place != null && !place.trim().isEmpty()) {
                     intent.putExtra(NexusWorldMapActivity.EXTRA_PLACE, place.trim());
@@ -2704,7 +2705,7 @@ public class MainActivity extends Activity {
         }
 
         private void handleWorldMapVoiceCommand(String value) {
-            String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long can i travel from ", "drive from ", "route from "};
+            String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long will it take to travel from ", "how long can i travel from ", "how much time from ", "travel time from ", "distance from ", "drive from ", "route from "};
             for (String prefix : prefixes) {
                 if (value.startsWith(prefix)) {
                     String route = value.substring(prefix.length()).trim();
@@ -2929,7 +2930,9 @@ public class MainActivity extends Activity {
             // NEXUS WORLD map and driving route commands.
             if (command.startsWith("how long from ") || command.startsWith("how far from ")
                     || command.startsWith("how long will it take to drive from ")
-                    || command.startsWith("how long can i travel from ")
+                    || command.startsWith("how long will it take to travel from ")
+                    || command.startsWith("how long can i travel from ") || command.startsWith("how much time from ")
+                    || command.startsWith("travel time from ") || command.startsWith("distance from ")
                     || command.startsWith("drive from ") || command.startsWith("route from ")
                     || command.equals("show it for me on map") || command.equals("show it for me on the map")
                     || command.equals("show it for me in the map") || command.equals("show it on the map")
