@@ -83,7 +83,7 @@ function setLayer(name){
   if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','visible');
   if(map.getLayer('street'))map.setLayoutProperty('street','visibility','none');
   addTerrain();map.setProjection({type:'mercator'});map.easeTo({pitch:58,duration:900});
-  status('3D SATELLITE ACTIVE · GLOBE + ELEVATION TERRAIN');
+  status('3D SATELLITE ACTIVE · TILTED TERRAIN ELEVATION');
  }else if(name==='terrain'){
   if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','none');
   if(!map.getSource('terrain-raster'))map.addSource('terrain-raster',{type:'raster',tiles:[terrainUrl.replace('{s}','a'),terrainUrl.replace('{s}','b'),terrainUrl.replace('{s}','c')],tileSize:256,attribution:'© OpenTopoMap, © OpenStreetMap contributors'});
