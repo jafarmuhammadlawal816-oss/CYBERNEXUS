@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
         private boolean listeningNow = false;
         private boolean speechOutputActive = false;
         private boolean speechPaused = false;
+        private boolean speechMuted = false;
         private boolean speechPlayerPrepared = false;
         private int speechRequestId = 0;
         private MediaPlayer nexusVoicePlayer;
@@ -155,6 +156,7 @@ public class MainActivity extends Activity {
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             homeHudArtwork = BitmapFactory.decodeResource(getResources(), R.drawable.nexus_home_hud);
             aiEndpoint = getSharedPreferences("nexus", MODE_PRIVATE).getString("worker_url", "");
+            speechMuted = getSharedPreferences("nexus", MODE_PRIVATE).getBoolean("speech_muted", false);
             refreshNetwork();
         }
 
@@ -2303,7 +2305,7 @@ public class MainActivity extends Activity {
         }
 
         private void speakReply(String reply) {
-            if (reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
+            if (speechMuted || reply == null || reply.trim().isEmpty() || aiEndpoint == null || aiEndpoint.trim().isEmpty()) {
                 android.util.Log.w("CYBERNEXUS", "Speech skipped: reply or Worker endpoint is empty.");
                 return;
             }
@@ -2469,17 +2471,26 @@ public class MainActivity extends Activity {
         }
 
         private boolean handleSpeechControl(String phrase) {
-            if (phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")) {
+            if (phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")
+                    || phrase.equals("mute voice") || phrase.equals("mute nexus voice")) {
+                speechMuted = true;
+                getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("speech_muted", true).apply();
                 speechPaused = true;
-                if (nexusVoicePlayer != null && speechPlayerPrepared) {
-                    try { if (nexusVoicePlayer.isPlaying()) nexusVoicePlayer.pause(); } catch (Exception ignored) {}
+                if (nexusVoicePlayer != null) {
+                    try { nexusVoicePlayer.setOnCompletionListener(null); nexusVoicePlayer.stop(); nexusVoicePlayer.release(); } catch (Exception ignored) {}
+                    nexusVoicePlayer = null;
                 }
-                aiStatus = "NEXUS VOICE · MUTED / PAUSED";
-                updateVoiceStatus("SPEECH PAUSED · SAY UNMUTE TO CONTINUE");
+                speechOutputActive = false;
+                speechPlayerPrepared = false;
+                aiStatus = "NEXUS VOICE · MUTED";
+                updateVoiceStatus("VOICE OUTPUT MUTED · SAY UNMUTE TO RESTORE");
                 invalidate();
                 return true;
             }
-            if (phrase.equals("unmute") || phrase.equals("unmute nexus") || phrase.equals("nexus unmute")) {
+            if (phrase.equals("unmute") || phrase.equals("unmute nexus") || phrase.equals("nexus unmute")
+                    || phrase.equals("unmute voice") || phrase.equals("unmute nexus voice")) {
+                speechMuted = false;
+                getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("speech_muted", false).apply();
                 speechPaused = false;
                 if (nexusVoicePlayer != null && speechPlayerPrepared) {
                     try { if (!nexusVoicePlayer.isPlaying()) nexusVoicePlayer.start(); } catch (Exception ignored) {}
@@ -2635,8 +2646,7 @@ public class MainActivity extends Activity {
         }
 
         private boolean isStandbyPhrase(String phrase) {
-            return phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")
-                    || phrase.contains("stand by nexus") || phrase.contains("nexus stand by")
+            return phrase.contains("stand by nexus") || phrase.contains("nexus stand by")
                     || phrase.contains("nexus go on standby") || phrase.contains("enter standby mode")
                     || phrase.contains("take a break nexus") || phrase.contains("nexus go quiet")
                     || phrase.contains("power down your voice nexus") || phrase.equals("stand down nexus")
@@ -2673,15 +2683,21 @@ public class MainActivity extends Activity {
         }
 
         private void openNexusWorldMap(String origin, String destination, String place) {
+            openNexusWorldMap(origin, destination, place, "driving");
+        }
+
+        private void openNexusWorldMap(String origin, String destination, String place, String travelMode) {
             try {
                 Intent intent = new Intent(MainActivity.this, NexusWorldMapActivity.class);
                 if (origin != null && !origin.trim().isEmpty() && destination != null && !destination.trim().isEmpty()) {
                     String from = origin.trim(); String to = destination.trim();
-                    getSharedPreferences("nexus_world", MODE_PRIVATE).edit().putString("last_origin", from).putString("last_destination", to).apply();
+                    String mode = "flight".equalsIgnoreCase(travelMode) ? "flight" : "driving";
+                    getSharedPreferences("nexus_world", MODE_PRIVATE).edit().putString("last_origin", from).putString("last_destination", to).putString("last_travel_mode", mode).apply();
                     intent.putExtra(NexusWorldMapActivity.EXTRA_ORIGIN, from);
                     intent.putExtra(NexusWorldMapActivity.EXTRA_DESTINATION, to);
+                    intent.putExtra(NexusWorldMapActivity.EXTRA_TRAVEL_MODE, mode);
                     intent.putExtra(NexusWorldMapActivity.EXTRA_LAYER, "3d");
-                    speakCommandReply("Calculating the driving route from " + from + " to " + to + ", Boss. The map will display the route and estimated travel time.");
+                    speakCommandReply("Calculating the " + ("flight".equals(mode) ? "estimated flight time" : "driving route") + " from " + from + " to " + to + ", Boss. Opening the 3D satellite map.");
                 } else if (place != null && !place.trim().isEmpty()) {
                     intent.putExtra(NexusWorldMapActivity.EXTRA_PLACE, place.trim());
                 }
@@ -2705,6 +2721,17 @@ public class MainActivity extends Activity {
         }
 
         private void handleWorldMapVoiceCommand(String value) {
+            String[] flightPrefixes = {"how long can i fly from ", "how long will it take to fly from ", "how long to fly from ", "how long is the flight from ", "flight time from ", "flying time from "};
+            for (String prefix : flightPrefixes) {
+                if (value.startsWith(prefix)) {
+                    String route = value.substring(prefix.length()).trim();
+                    int to = route.indexOf(" to ");
+                    if (to > 0 && to + 4 < route.length()) {
+                        openNexusWorldMap(route.substring(0, to).trim(), route.substring(to + 4).trim(), "", "flight");
+                        return;
+                    }
+                }
+            }
             String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long will it take to travel from ", "how long can i travel from ", "how much time from ", "travel time from ", "distance from ", "drive from ", "route from "};
             for (String prefix : prefixes) {
                 if (value.startsWith(prefix)) {
@@ -2714,7 +2741,7 @@ public class MainActivity extends Activity {
                     if (route.endsWith(" in a car")) route = route.substring(0, route.length() - 9).trim();
                     int to = route.indexOf(" to ");
                     if (to > 0 && to + 4 < route.length()) {
-                        openNexusWorldMap(route.substring(0, to).trim(), route.substring(to + 4).trim(), "");
+                        openNexusWorldMap(route.substring(0, to).trim(), route.substring(to + 4).trim(), "", "driving");
                         return;
                     }
                 }
@@ -2890,6 +2917,7 @@ public class MainActivity extends Activity {
         private void processVoiceCommand(String spoken) {
             String phrase = normaliseVoice(spoken);
             if (phrase.isEmpty()) return;
+            if (!speechOutputActive && handleSpeechControl(phrase)) return;
             if (speechOutputActive && (phrase.contains("pilot mode") || phrase.contains("autopilot"))) {
                 // Let an explicit Pilot Mode command interrupt NEXUS speech instead of
                 // being discarded by the speech-output control gate.
@@ -2928,7 +2956,10 @@ public class MainActivity extends Activity {
             // user-visible Android capabilities. This is a session mode, not hidden
             // background control or unrestricted device access.
             // NEXUS WORLD map and driving route commands.
-            if (command.startsWith("how long from ") || command.startsWith("how far from ")
+            if (command.startsWith("how long can i fly from ") || command.startsWith("how long will it take to fly from ")
+                    || command.startsWith("how long to fly from ") || command.startsWith("how long is the flight from ")
+                    || command.startsWith("flight time from ") || command.startsWith("flying time from ")
+                    || command.startsWith("how long from ") || command.startsWith("how far from ")
                     || command.startsWith("how long will it take to drive from ")
                     || command.startsWith("how long will it take to travel from ")
                     || command.startsWith("how long can i travel from ") || command.startsWith("how much time from ")
