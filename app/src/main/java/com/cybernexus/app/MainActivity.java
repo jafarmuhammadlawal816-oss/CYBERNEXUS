@@ -2474,6 +2474,7 @@ public class MainActivity extends Activity {
             if (phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")
                     || phrase.equals("mute voice") || phrase.equals("mute nexus voice")) {
                 speechMuted = true;
+                speechRequestId++;
                 getSharedPreferences("nexus", MODE_PRIVATE).edit().putBoolean("speech_muted", true).apply();
                 speechPaused = true;
                 if (nexusVoicePlayer != null) {
