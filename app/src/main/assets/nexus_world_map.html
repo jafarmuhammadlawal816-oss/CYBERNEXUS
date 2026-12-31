@@ -6,29 +6,29 @@
 <title>NEXUS WORLD · 3D SATELLITE</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <style>
-:root{--bg:#050912;--panel:rgba(5,12,23,.91);--red:#ff315b;--cyan:#39dcff;--text:#eaf5ff}
+:root{--bg:#050912;--panel:rgba(5,12,23,.91);--blue:#168bff;--cyan:#39dcff;--text:#eaf5ff}
 *{box-sizing:border-box}
 html,body,#map{height:100%;width:100%;margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
 #map{position:absolute;inset:0}
-.hud{position:absolute;z-index:5;left:10px;right:10px;top:10px;padding:12px;background:var(--panel);border:1px solid #a92748;border-radius:13px;box-shadow:0 8px 30px #000b,0 0 18px #12394c55;backdrop-filter:blur(10px)}
-.brand{font-size:11px;letter-spacing:2.5px;color:var(--red);font-weight:800;margin-bottom:8px}
+.hud{position:absolute;z-index:5;left:10px;right:10px;top:10px;padding:12px;background:var(--panel);border:1px solid #145b9e;border-radius:13px;box-shadow:0 8px 30px #000b,0 0 18px #12394c55;backdrop-filter:blur(10px)}
+.brand{font-size:11px;letter-spacing:2.5px;color:var(--blue);font-weight:800;margin-bottom:8px}
 .sub{font-size:9px;letter-spacing:1.4px;color:var(--cyan);margin-bottom:9px}
 .row{display:flex;gap:7px}
-input{min-width:0;flex:1;background:#0c1726;border:1px solid #31536a;border-radius:7px;padding:11px;color:#fff;font-size:14px;outline:none}
-button{background:#64152d;border:1px solid var(--red);color:#fff;border-radius:7px;padding:10px 11px;font-weight:bold;font-size:11px;letter-spacing:.5px}
-button.active{background:#0c4154;border-color:var(--cyan);color:#a9f3ff;box-shadow:0 0 12px #24cfff44}
+input{min-width:0;flex:1;background:#0c1726;border:1px solid #245d8d;border-radius:7px;padding:11px;color:#fff;font-size:14px;outline:none}
+button{background:#092b56;border:1px solid var(--blue);color:#fff;border-radius:7px;padding:10px 11px;font-weight:bold;font-size:11px;letter-spacing:.5px}
+button.active{background:#0c4154;border-color:var(--cyan);color:#a9f3ff;box-shadow:0 0 12px #168bff55}
 #status{font-size:11px;line-height:1.4;color:#c7d8e8;margin-top:8px}
 #route{font-size:12px;color:#77eaff;margin-top:5px;font-weight:bold}
 .tools{position:absolute;z-index:5;right:10px;bottom:22px;display:flex;flex-direction:column;gap:7px;max-width:124px}
-.tools button{background:rgba(5,12,23,.93);border-color:#3f879d}
+.tools button{background:rgba(5,12,23,.93);border-color:#247eb8}
 .mode{position:absolute;z-index:5;left:10px;bottom:22px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 150px)}
-.mode button{background:rgba(5,12,23,.93);border-color:#3f879d;padding:9px 8px;font-size:9px}
-.maplibregl-ctrl-group{background:#07111e!important;border:1px solid #36758a!important}
+.mode button{background:rgba(5,12,23,.93);border-color:#247eb8;padding:9px 8px;font-size:9px}
+.maplibregl-ctrl-group{background:#07111e!important;border:1px solid #247eb8!important}
 .maplibregl-ctrl button{background-color:transparent!important}
 .maplibregl-ctrl button span{filter:invert(1)}
 .maplibregl-ctrl-attrib{font-size:9px!important;background:#07111edb!important;color:#d5e6f3!important}
 .maplibregl-ctrl-attrib a{color:#8feaff!important}
-.marker{width:13px;height:13px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 0 0 6px #ff315b44,0 0 18px var(--red)}
+.marker{width:13px;height:13px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 0 0 6px #168bff44,0 0 18px var(--blue)}
 .marker.dest{background:var(--cyan);box-shadow:0 0 0 6px #39dcff44,0 0 18px var(--cyan)}
 </style>
 </head>
@@ -136,7 +136,7 @@ async function showRoute(origin,destination,travelMode='driving'){
   }
   clearRoute();
   map.addSource('nexus-route',{type:'geojson',data:{type:'Feature',properties:{},geometry:geometry}});
-  map.addLayer({id:'nexus-route-line',type:'line',source:'nexus-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff315b','line-width':5,'line-opacity':.96,'line-emissive-strength':1}});
+  map.addLayer({id:'nexus-route-line',type:'line',source:'nexus-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#168bff','line-width':5,'line-opacity':.96,'line-emissive-strength':1}});
   const start=document.createElement('div');start.className='marker';
   const finish=document.createElement('div');finish.className='marker dest';
   routeMarkers.push(new maplibregl.Marker({element:start}).setLngLat([a.lon,a.lat]).setPopup(new maplibregl.Popup().setText('START · '+origin)).addTo(map));
