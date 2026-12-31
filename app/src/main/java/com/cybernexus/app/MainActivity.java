@@ -2722,7 +2722,7 @@ public class MainActivity extends Activity {
         }
 
         private void handleWorldMapVoiceCommand(String value) {
-            String[] flightPrefixes = {"how long can i fly from ", "how long will it take to fly from ", "how long to fly from ", "how long is the flight from ", "flight time from ", "flying time from "};
+            String[] flightPrefixes = {"how long can i fly from ", "how long will it take to fly from ", "how long to fly from ", "how long is the flight from ", "how long can i travel by plane from ", "how long will it take by plane from ", "how long can i travel by air from ", "flight time from ", "flying time from ", "flight duration from "};
             for (String prefix : flightPrefixes) {
                 if (value.startsWith(prefix)) {
                     String route = value.substring(prefix.length()).trim();
@@ -2733,7 +2733,7 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-            String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long will it take to travel from ", "how long can i travel from ", "how much time from ", "travel time from ", "distance from ", "drive from ", "route from "};
+            String[] prefixes = {"how long from ", "how far from ", "how long will it take to drive from ", "how long will it take to travel from ", "how long can i travel from ", "how long does it take to get from ", "how long to get from ", "how long is the drive from ", "travel time from ", "distance from ", "drive from ", "route from ", "travel from "};
             for (String prefix : prefixes) {
                 if (value.startsWith(prefix)) {
                     String route = value.substring(prefix.length()).trim();
@@ -2963,7 +2963,14 @@ public class MainActivity extends Activity {
                     || command.startsWith("how long from ") || command.startsWith("how far from ")
                     || command.startsWith("how long will it take to drive from ")
                     || command.startsWith("how long will it take to travel from ")
-                    || command.startsWith("how long can i travel from ") || command.startsWith("how much time from ")
+                    || command.startsWith("how long can i travel from ") || command.startsWith("how long does it take to get from ")
+                    || command.startsWith("how long to get from ") || command.startsWith("how long is the drive from ")
+                    || command.startsWith("travel from ") || command.startsWith("how long can i fly from ")
+                    || command.startsWith("how long will it take to fly from ") || command.startsWith("how long to fly from ")
+                    || command.startsWith("how long is the flight from ") || command.startsWith("how long can i travel by plane from ")
+                    || command.startsWith("how long will it take by plane from ") || command.startsWith("how long can i travel by air from ")
+                    || command.startsWith("flight time from ") || command.startsWith("flying time from ") || command.startsWith("flight duration from ")
+                    || command.startsWith("how much time from ")
                     || command.startsWith("travel time from ") || command.startsWith("distance from ")
                     || command.startsWith("drive from ") || command.startsWith("route from ")
                     || command.equals("show it for me on map") || command.equals("show it for me on the map")
