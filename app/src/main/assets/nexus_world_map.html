@@ -104,28 +104,49 @@ function rotateMap(){if(rotationTimer){clearInterval(rotationTimer);rotationTime
 function clearRoute(){routeMarkers.forEach(m=>m.remove());routeMarkers=[];if(map.getSource('nexus-route')){if(map.getLayer('nexus-route-line'))map.removeLayer('nexus-route-line');map.removeSource('nexus-route')}routeLineAdded=false;routeEl.textContent=''}
 async function geocode(q){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);const r=await fetch(u,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('Place search returned HTTP '+r.status);const a=await r.json();if(!a.length)throw new Error('Could not find '+q);return{lat:+a[0].lat,lon:+a[0].lon,name:a[0].display_name}}
 async function searchPlace(){const q=document.getElementById('place').value.trim();if(!q)return;status('SEARCHING GLOBAL PLACE INDEX…');try{const p=await geocode(q);clearRoute();setLayer('3d');map.flyTo({center:[p.lon,p.lat],zoom:13,pitch:62,bearing:-18,duration:1800});const el=document.createElement('div');el.className='marker';routeMarkers.push(new maplibregl.Marker({element:el}).setLngLat([p.lon,p.lat]).setPopup(new maplibregl.Popup().setText(p.name)).addTo(map));status('LOCATION ACQUIRED · '+p.name)}catch(e){status('LOCATION SEARCH FAILED · '+e.message)}}
-async function showRoute(origin,destination){
+function greatCircleLine(a,b){
+ const rad=Math.PI/180,lat1=a.lat*rad,lon1=a.lon*rad,lat2=b.lat*rad,lon2=b.lon*rad;
+ const d=2*Math.asin(Math.sqrt(Math.sin((lat2-lat1)/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin((lon2-lon1)/2)**2));
+ const coords=[];const sinD=Math.sin(d);
+ for(let i=0;i<=64;i++){const f=i/64,A=Math.sin((1-f)*d)/(sinD||1),B=Math.sin(f*d)/(sinD||1);
+  const x=A*Math.cos(lat1)*Math.cos(lon1)+B*Math.cos(lat2)*Math.cos(lon2);
+  const y=A*Math.cos(lat1)*Math.sin(lon1)+B*Math.cos(lat2)*Math.sin(lon2);
+  const z=A*Math.sin(lat1)+B*Math.sin(lat2);coords.push([Math.atan2(y,x)/rad,Math.atan2(z,Math.sqrt(x*x+y*y))/rad]);
+ }return coords;
+}
+async function showRoute(origin,destination,travelMode='driving'){
  setLayer('3d');status('ACQUIRING ROUTE COORDINATES…');routeEl.textContent='';
  try{
   const a=await geocode(origin);await new Promise(r=>setTimeout(r,1100));const b=await geocode(destination);
-  status('CALCULATING DRIVING ROUTE…');
-  const u='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';
-  const response=await fetch(u);if(!response.ok)throw new Error('Routing service returned HTTP '+response.status);
-  const data=await response.json();if(data.code!=='Ok'||!data.routes||!data.routes.length)throw new Error('No driving route was returned for these locations');
-  const r=data.routes[0],km=r.distance/1000,mins=Math.round(r.duration/60);
+  let geometry,km,mins;
+  if(travelMode==='flight'){
+   status('CALCULATING GREAT-CIRCLE FLIGHT ESTIMATE…');
+   const coords=greatCircleLine(a,b);geometry={type:'LineString',coordinates:coords};
+   const rad=Math.PI/180,lat1=a.lat*rad,lat2=b.lat*rad,dlat=lat2-lat1,dlon=(b.lon-a.lon)*rad;
+   const h=Math.sin(dlat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dlon/2)**2;
+   km=6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+   mins=Math.ceil(km/800*60);
+  }else{
+   status('CALCULATING DRIVING ROUTE…');
+   const u='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';
+   const response=await fetch(u);
+   if(!response.ok){let detail='';try{detail=await response.text()}catch(e){}throw new Error('Routing service HTTP '+response.status+(detail?' · '+detail.slice(0,180):''));}
+   const data=await response.json();if(data.code!=='Ok'||!data.routes||!data.routes.length)throw new Error('No driving route was returned for these locations');
+   const r=data.routes[0];geometry=r.geometry;km=r.distance/1000;mins=Math.round(r.duration/60);
+  }
   clearRoute();
-  map.addSource('nexus-route',{type:'geojson',data:{type:'Feature',properties:{},geometry:r.geometry}});
+  map.addSource('nexus-route',{type:'geojson',data:{type:'Feature',properties:{},geometry:geometry}});
   map.addLayer({id:'nexus-route-line',type:'line',source:'nexus-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff315b','line-width':5,'line-opacity':.96,'line-emissive-strength':1}});
   const start=document.createElement('div');start.className='marker';
   const finish=document.createElement('div');finish.className='marker dest';
   routeMarkers.push(new maplibregl.Marker({element:start}).setLngLat([a.lon,a.lat]).setPopup(new maplibregl.Popup().setText('START · '+origin)).addTo(map));
   routeMarkers.push(new maplibregl.Marker({element:finish}).setLngLat([b.lon,b.lat]).setPopup(new maplibregl.Popup().setText('DESTINATION · '+destination)).addTo(map));
-  const coords=r.geometry.coordinates;const bounds=coords.reduce((v,p)=>v.extend(p),new maplibregl.LngLatBounds(coords[0],coords[0]));
+  const coords=geometry.coordinates;const bounds=coords.reduce((v,p)=>v.extend(p),new maplibregl.LngLatBounds(coords[0],coords[0]));
   map.fitBounds(bounds,{padding:{top:150,bottom:110,left:45,right:45},duration:1500,pitch:58,maxZoom:13});
   const time=mins>=60?Math.floor(mins/60)+' h '+(mins%60)+' min':mins+' min';
-  routeEl.textContent=km.toFixed(1)+' KM  ·  EST. '+time+' DRIVE';
-  status('3D ROUTE READY · '+origin+' → '+destination+' · ESTIMATE EXCLUDES LIVE TRAFFIC AND STOPS');
-  alert('NEXUS_ROUTE_RESULT|'+JSON.stringify({distanceKm:+km.toFixed(1),durationMinutes:mins,origin:origin,destination:destination}));
+  routeEl.textContent=km.toFixed(1)+' KM  ·  EST. '+time+(travelMode==='flight'?' FLIGHT':' DRIVE');
+  status(travelMode==='flight'?'3D FLIGHT PATH READY · AIRBORNE TIME ONLY':'3D DRIVING ROUTE READY · ESTIMATE EXCLUDES LIVE TRAFFIC AND STOPS');
+  alert('NEXUS_ROUTE_RESULT|'+JSON.stringify({distanceKm:+km.toFixed(1),durationMinutes:mins,origin:origin,destination:destination,travelMode:travelMode}));
  }catch(e){status('ROUTE UNAVAILABLE · '+e.message)}
 }
 function command(action,value){
