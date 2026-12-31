@@ -2315,8 +2315,8 @@ public class MainActivity extends Activity {
             speechOutputActive = true;
             speechPaused = false;
             speechPlayerPrepared = false;
-            // Keep the foreground recognizer alive so Boss can interrupt playback.
-            if (voiceSessionActive && !voiceStandby && !listeningNow) voiceHandler.post(() -> beginVoiceRecognition());
+            // Half-duplex audio: stop microphone capture before NEXUS speaks.
+            pauseMicrophoneForNexusSpeech();
             aiStatus = "NEXUS VOICE · GENERATING SPEECH";
             invalidate();
 
@@ -2448,9 +2448,20 @@ public class MainActivity extends Activity {
             });
         }
 
-        private void pauseListeningForSpeech() {
-            speechOutputActive = true;
-            if (voiceSessionActive && !voiceStandby && !listeningNow) beginVoiceRecognition();
+        private void pauseMicrophoneForNexusSpeech() {
+            if (speechRecognizer != null && listeningNow) {
+                try { speechRecognizer.cancel(); } catch (Exception ignored) {}
+            }
+            listeningNow = false;
+            if (voiceSessionActive) updateVoiceStatus("NEXUS SPEAKING · MICROPHONE PAUSED");
+        }
+
+        private void resumeMicrophoneAfterNexusSpeech() {
+            if (voiceSessionActive && !voiceStandby && !speechMuted) {
+                voiceHandler.postDelayed(() -> {
+                    if (voiceSessionActive && !voiceStandby && !speechOutputActive && !speechMuted && !listeningNow) beginVoiceRecognition();
+                }, 350);
+            }
         }
 
         private void stopSpeechOutput() {
@@ -2467,10 +2478,15 @@ public class MainActivity extends Activity {
             speechOutputActive = false;
             aiStatus = "CONNECTED · LISTENING";
             invalidate();
-            if (voiceSessionActive && !voiceStandby && !listeningNow) voiceHandler.postDelayed(() -> beginVoiceRecognition(), 250);
+            resumeMicrophoneAfterNexusSpeech();
         }
 
         private boolean handleSpeechControl(String phrase) {
+            if (phrase.equals("enough") || phrase.equals("stop") || phrase.equals("stop talking")
+                    || phrase.equals("enough nexus") || phrase.equals("nexus enough")) {
+                stopSpeechOutput();
+                return true;
+            }
             if (phrase.equals("mute") || phrase.equals("mute nexus") || phrase.equals("nexus mute")
                     || phrase.equals("mute voice") || phrase.equals("mute nexus voice")) {
                 speechMuted = true;
@@ -2590,7 +2606,7 @@ public class MainActivity extends Activity {
         }
 
         private void beginVoiceRecognition() {
-            if (!voiceSessionActive || listeningNow) return;
+            if (!voiceSessionActive || listeningNow || speechOutputActive || speechMuted) return;
             try {
                 if (speechRecognizer == null) {
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
@@ -2609,7 +2625,7 @@ public class MainActivity extends Activity {
                         @Override public void onEndOfSpeech() { listeningNow = false; }
                         @Override public void onError(int error) {
                             listeningNow = false;
-                            if (!voiceSessionActive) return;
+                            if (!voiceSessionActive || speechOutputActive) return;
                             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                                 updateVoiceStatus("MICROPHONE PERMISSION REQUIRED");
                                 return;
@@ -2621,7 +2637,7 @@ public class MainActivity extends Activity {
                             ArrayList<String> matches = results == null ? null :
                                     results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                             if (matches != null && !matches.isEmpty()) processVoiceCommand(matches.get(0));
-                            if (voiceSessionActive) voiceHandler.postDelayed(() -> beginVoiceRecognition(), 450);
+                            if (voiceSessionActive && !speechOutputActive) voiceHandler.postDelayed(() -> beginVoiceRecognition(), 450);
                         }
                         @Override public void onPartialResults(Bundle partialResults) {}
                         @Override public void onEvent(int eventType, Bundle params) {}
