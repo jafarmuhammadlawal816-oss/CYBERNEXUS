@@ -18,6 +18,7 @@ public class NexusWorldMapActivity extends Activity {
     public static final String EXTRA_DESTINATION = "nexus_world_destination";
     public static final String EXTRA_PLACE = "nexus_world_place";
     public static final String EXTRA_LAYER = "nexus_world_layer";
+    public static final String EXTRA_TRAVEL_MODE = "nexus_world_travel_mode";
     public static final String EXTRA_MAP_ACTION = "nexus_world_map_action";
     public static final String EXTRA_MAP_VALUE = "nexus_world_map_value";
 
@@ -28,6 +29,7 @@ public class NexusWorldMapActivity extends Activity {
     private String layer = "street";
     private String mapAction = "";
     private String mapValue = "";
+    private String travelMode = "driving";
     private TextToSpeech routeSpeaker;
 
     @Override protected void onCreate(Bundle state) {
@@ -43,12 +45,14 @@ public class NexusWorldMapActivity extends Activity {
         layer = getIntent().getStringExtra(EXTRA_LAYER);
         mapAction = getIntent().getStringExtra(EXTRA_MAP_ACTION);
         mapValue = getIntent().getStringExtra(EXTRA_MAP_VALUE);
+        travelMode = getIntent().getStringExtra(EXTRA_TRAVEL_MODE);
         if (origin == null) origin = "";
         if (destination == null) destination = "";
         if (place == null) place = "";
         if (layer == null) layer = "street";
         if (mapAction == null) mapAction = "";
         if (mapValue == null) mapValue = "";
+        if (travelMode == null) travelMode = "driving";
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(5, 7, 13));
@@ -71,9 +75,14 @@ public class NexusWorldMapActivity extends Activity {
                         String from = data.optString("origin", "origin");
                         String to = data.optString("destination", "destination");
                         String duration = mins >= 60 ? (mins / 60) + " hours and " + (mins % 60) + " minutes" : mins + " minutes";
-                        String spoken = "Boss, the estimated driving route from " + from + " to " + to
-                                + " is " + Math.round(km) + " kilometres and approximately " + duration
-                                + ". This estimate does not include live traffic or stops.";
+                        String mode = data.optString("travelMode", travelMode);
+                        String spoken = "flight".equals(mode)
+                                ? "Boss, the estimated straight-line flight distance from " + from + " to " + to
+                                    + " is " + Math.round(km) + " kilometres, with an approximate airborne time of " + duration
+                                    + " at a typical cruise-speed assumption. Airport procedures, wind, routing and layovers are not included."
+                                : "Boss, the estimated driving route from " + from + " to " + to
+                                    + " is " + Math.round(km) + " kilometres and approximately " + duration
+                                    + ". This estimate does not include live traffic or stops.";
                         if (routeSpeaker != null) routeSpeaker.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "nexus-world-route");
                     } catch (Exception ignored) { }
                     result.confirm();
@@ -98,7 +107,7 @@ public class NexusWorldMapActivity extends Activity {
                 }
                 if (!origin.isEmpty() && !destination.isEmpty()) {
                     view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.showRoute("
-                            + JSONObject.quote(origin) + "," + JSONObject.quote(destination) + ")", null);
+                            + JSONObject.quote(origin) + "," + JSONObject.quote(destination) + "," + JSONObject.quote(travelMode) + ")", null);
                 } else if (!place.isEmpty()) {
                     view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.search("
                             + JSONObject.quote(place) + ")", null);
