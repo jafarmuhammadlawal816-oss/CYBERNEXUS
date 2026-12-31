@@ -1,48 +1,145 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>NEXUS WORLD</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEXUS WORLD · 3D SATELLITE</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <style>
-html,body,#map{height:100%;width:100%;margin:0;background:#05070d;color:#eef4fa;font-family:Arial,sans-serif}
+:root{--bg:#050912;--panel:rgba(5,12,23,.91);--red:#ff315b;--cyan:#39dcff;--text:#eaf5ff}
+*{box-sizing:border-box}
+html,body,#map{height:100%;width:100%;margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
 #map{position:absolute;inset:0}
-.hud{position:absolute;z-index:1000;left:12px;right:12px;top:12px;background:rgba(5,9,17,.94);border:1px solid #b52b43;border-radius:12px;padding:12px;box-shadow:0 8px 28px #0009}
-.brand{font-size:12px;letter-spacing:3px;color:#ff5268;font-weight:bold;margin-bottom:8px}
+.hud{position:absolute;z-index:5;left:10px;right:10px;top:10px;padding:12px;background:var(--panel);border:1px solid #a92748;border-radius:13px;box-shadow:0 8px 30px #000b,0 0 18px #12394c55;backdrop-filter:blur(10px)}
+.brand{font-size:11px;letter-spacing:2.5px;color:var(--red);font-weight:800;margin-bottom:8px}
+.sub{font-size:9px;letter-spacing:1.4px;color:var(--cyan);margin-bottom:9px}
 .row{display:flex;gap:7px}
-input{min-width:0;flex:1;background:#111a27;border:1px solid #34465b;border-radius:7px;padding:11px;color:#fff;font-size:14px}
-button{background:#9d1530;border:1px solid #ff5268;color:white;border-radius:7px;padding:10px 12px;font-weight:bold}
-#status{font-size:12px;line-height:1.4;color:#c8d7e6;margin-top:8px}
-#route{font-size:13px;color:#70e4ff;margin-top:5px;font-weight:bold}
-.layers{position:absolute;z-index:1000;right:12px;bottom:26px;display:flex;flex-direction:column;gap:7px}
-.layers button{background:rgba(5,9,17,.93);border-color:#3f7289}
-.leaflet-control-attribution{font-size:9px!important}
+input{min-width:0;flex:1;background:#0c1726;border:1px solid #31536a;border-radius:7px;padding:11px;color:#fff;font-size:14px;outline:none}
+button{background:#64152d;border:1px solid var(--red);color:#fff;border-radius:7px;padding:10px 11px;font-weight:bold;font-size:11px;letter-spacing:.5px}
+button.active{background:#0c4154;border-color:var(--cyan);color:#a9f3ff;box-shadow:0 0 12px #24cfff44}
+#status{font-size:11px;line-height:1.4;color:#c7d8e8;margin-top:8px}
+#route{font-size:12px;color:#77eaff;margin-top:5px;font-weight:bold}
+.tools{position:absolute;z-index:5;right:10px;bottom:22px;display:flex;flex-direction:column;gap:7px;max-width:124px}
+.tools button{background:rgba(5,12,23,.93);border-color:#3f879d}
+.mode{position:absolute;z-index:5;left:10px;bottom:22px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 150px)}
+.mode button{background:rgba(5,12,23,.93);border-color:#3f879d;padding:9px 8px;font-size:9px}
+.maplibregl-ctrl-group{background:#07111e!important;border:1px solid #36758a!important}
+.maplibregl-ctrl button{background-color:transparent!important}
+.maplibregl-ctrl button span{filter:invert(1)}
+.maplibregl-ctrl-attrib{font-size:9px!important;background:#07111edb!important;color:#d5e6f3!important}
+.maplibregl-ctrl-attrib a{color:#8feaff!important}
+.marker{width:13px;height:13px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 0 0 6px #ff315b44,0 0 18px var(--red)}
+.marker.dest{background:var(--cyan);box-shadow:0 0 0 6px #39dcff44,0 0 18px var(--cyan)}
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div class="hud">
- <div class="brand">CYBERNEXUS / NEXUS WORLD</div>
- <div class="row"><input id="place" placeholder="Search any city, town, landmark or country"><button onclick="searchPlace()">GO</button></div>
- <div id="status">GLOBAL MAP ONLINE · Search a place or request a route by voice.</div>
+ <div class="brand">CYBERNEXUS  /  NEXUS WORLD</div>
+ <div class="sub">GLOBAL GEOSPATIAL COMMAND · 3D SATELLITE</div>
+ <div class="row"><input id="place" placeholder="Search a city, town, landmark or country"><button onclick="searchPlace()">LOCATE</button></div>
+ <div id="status">INITIALISING 3D GLOBE · SATELLITE IMAGERY · TERRAIN</div>
  <div id="route"></div>
 </div>
-<div class="layers"><button onclick="setLayer('street')">STREET</button><button onclick="setLayer('satellite')">SATELLITE</button><button onclick="setLayer('terrain')">TERRAIN</button><button onclick="map.setView([20,0],2)">WORLD VIEW</button></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div class="mode">
+ <button id="satBtn" class="active" onclick="setLayer('3d')">3D SAT</button>
+ <button id="terrainBtn" onclick="setLayer('terrain')">TERRAIN</button>
+ <button id="streetBtn" onclick="setLayer('street')">STREET</button>
+ <button onclick="setGlobe()">GLOBE</button>
+</div>
+<div class="tools">
+ <button onclick="tiltMap()">TILT VIEW</button>
+ <button onclick="rotateMap()">ROTATE</button>
+ <button onclick="map.zoomIn()">ZOOM +</button>
+ <button onclick="map.zoomOut()">ZOOM −</button>
+ <button onclick="worldView()">WORLD VIEW</button>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const map=L.map('map',{zoomControl:true}).setView([9.082,8.6753],6);
-const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
-const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
-const terrain=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap, © OpenStreetMap contributors'});
-let active=street,markers=[],routeLayer=null;
-street.addTo(map);
-function status(s){document.getElementById('status').textContent=s}
-function setLayer(name){map.removeLayer(active);active=name==='satellite'?satellite:name==='terrain'?terrain:street;active.addTo(map);status(name.toUpperCase()+' LAYER ACTIVE')}
-function clearRoute(){markers.forEach(m=>map.removeLayer(m));markers=[];if(routeLayer){map.removeLayer(routeLayer);routeLayer=null}document.getElementById('route').textContent=''}
-async function geocode(q){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);const r=await fetch(u,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('Place search service returned HTTP '+r.status);const a=await r.json();if(!a.length)throw new Error('Could not find '+q);return {lat:+a[0].lat,lon:+a[0].lon,name:a[0].display_name}}
-async function searchPlace(){const q=document.getElementById('place').value.trim();if(!q)return;status('Searching global place index…');try{const p=await geocode(q);clearRoute();map.setView([p.lat,p.lon],13);markers.push(L.marker([p.lat,p.lon]).addTo(map).bindPopup(p.name).openPopup());status('LOCATION FOUND · '+p.name)}catch(e){status(e.message)}}
-async function showRoute(origin,destination){status('Locating origin and destination…');document.getElementById('route').textContent='';try{const a=await geocode(origin);await new Promise(r=>setTimeout(r,1100));const b=await geocode(destination);status('Calculating driving route…');const u='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';const response=await fetch(u);if(!response.ok)throw new Error('Routing service returned HTTP '+response.status);const data=await response.json();if(data.code!=='Ok'||!data.routes||!data.routes.length)throw new Error('No driving route was returned for these locations');const r=data.routes[0],km=r.distance/1000,mins=Math.round(r.duration/60);clearRoute();routeLayer=L.geoJSON(r.geometry,{style:{color:'#ff3658',weight:5,opacity:.95}}).addTo(map);markers.push(L.marker([a.lat,a.lon]).addTo(map).bindPopup('START · '+origin),L.marker([b.lat,b.lon]).addTo(map).bindPopup('DESTINATION · '+destination));map.fitBounds(routeLayer.getBounds(),{padding:[35,35]});const time=mins>=60?Math.floor(mins/60)+' h '+(mins%60)+' min':mins+' min';document.getElementById('route').textContent=km.toFixed(1)+' km  ·  approx. '+time+' driving';status('ROUTE READY · '+origin+' → '+destination+' · Estimate excludes live traffic and stops');alert('NEXUS_ROUTE_RESULT|'+JSON.stringify({distanceKm:+km.toFixed(1),durationMinutes:mins,origin:origin,destination:destination}))}catch(e){status('ROUTE UNAVAILABLE · '+e.message)}}
-function command(action,value){if(action==='zoom_in'||action==='zoom_out'){const count=Math.max(1,Math.min(3,parseInt(value||'1',10)));for(let i=0;i<count;i++){if(action==='zoom_in')map.zoomIn();else map.zoomOut()}status(action==='zoom_in'?'ZOOMING IN':'ZOOMING OUT');return true}if(action==='zoom_max'){map.setZoom(map.getMaxZoom());status('MAXIMUM ZOOM');return true}if(action==='world_view'){map.setView([20,0],2);status('WORLD VIEW');return true}if(action==='pan'){const size=map.getSize();const amount=Math.max(240,Math.round(Math.min(size.x,size.y)*0.55));const offsets={north:[0,-amount],south:[0,amount],east:[amount,0],west:[-amount,0]};if(offsets[value]){map.invalidateSize(false);map.panBy(offsets[value],{animate:false});status('MAP MOVED '+value.toUpperCase());return true}}return false}
+const statusEl=document.getElementById('status'),routeEl=document.getElementById('route');
+const satelliteUrl='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const terrainUrl='https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
+const map=new maplibregl.Map({
+ container:'map',
+ center:[8.6753,9.082],zoom:5.5,pitch:56,bearing:-12,
+ style:{version:8,sources:{satellite:{type:'raster',tiles:[satelliteUrl],tileSize:256,attribution:'Imagery © Esri, Maxar, Earthstar Geographics and GIS User Community'}},layers:[{id:'satellite',type:'raster',source:'satellite'}]},
+ projection:{type:'globe'},
+ antialias:true
+});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}),'bottom-left');
+let activeLayer='3d',routeMarkers=[],rotationTimer=null,routeLineAdded=false;
+function status(s){statusEl.textContent=s}
+function setButtons(){document.getElementById('satBtn').classList.toggle('active',activeLayer==='3d');document.getElementById('terrainBtn').classList.toggle('active',activeLayer==='terrain');document.getElementById('streetBtn').classList.toggle('active',activeLayer==='street')}
+function addTerrain(){
+ if(!map.getSource('nexus-dem'))map.addSource('nexus-dem',{type:'raster-dem',tiles:['https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'],tileSize:256,maxzoom:15,encoding:'terrarium'});
+ try{map.setTerrain({source:'nexus-dem',exaggeration:1.35})}catch(e){status('3D TERRAIN UNAVAILABLE · '+e.message)}
+}
+function removeTerrain(){try{map.setTerrain(null)}catch(e){}}
+function setLayer(name){
+ activeLayer=name;setButtons();
+ if(!map.isStyleLoaded())return;
+ if(name==='3d'){
+  if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','visible');
+  if(map.getLayer('street'))map.setLayoutProperty('street','visibility','none');
+  addTerrain();map.setProjection({type:'globe'});map.easeTo({pitch:58,duration:900});
+  status('3D SATELLITE ACTIVE · GLOBE + ELEVATION TERRAIN');
+ }else if(name==='terrain'){
+  if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','none');
+  if(!map.getSource('terrain-raster'))map.addSource('terrain-raster',{type:'raster',tiles:[terrainUrl.replace('{s}','a'),terrainUrl.replace('{s}','b'),terrainUrl.replace('{s}','c')],tileSize:256,attribution:'© OpenTopoMap, © OpenStreetMap contributors'});
+  if(!map.getLayer('terrain'))map.addLayer({id:'terrain',type:'raster',source:'terrain-raster'});
+  map.setLayoutProperty('terrain','visibility','visible');removeTerrain();map.setProjection({type:'mercator'});map.easeTo({pitch:48,duration:900});status('TOPOGRAPHIC TERRAIN LAYER ACTIVE');
+ }else{
+  if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','none');
+  if(map.getLayer('terrain'))map.setLayoutProperty('terrain','visibility','none');
+  if(!map.getSource('street-raster'))map.addSource('street-raster',{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'});
+  if(!map.getLayer('street'))map.addLayer({id:'street',type:'raster',source:'street-raster'});
+  map.setLayoutProperty('street','visibility','visible');removeTerrain();map.setProjection({type:'mercator'});map.easeTo({pitch:0,bearing:0,duration:900});status('STREET MAP ACTIVE');
+ }
+}
+function setGlobe(){setLayer('3d');map.easeTo({center:[8.6753,9.082],zoom:2.2,pitch:25,bearing:0,duration:1300})}
+function worldView(){map.easeTo({center:[8.6753,9.082],zoom:2.2,pitch:28,bearing:0,duration:1200})}
+function tiltMap(){map.easeTo({pitch:map.getPitch()>45?25:65,duration:700})}
+function rotateMap(){if(rotationTimer){clearInterval(rotationTimer);rotationTimer=null;status('GLOBE ROTATION STOPPED');return}rotationTimer=setInterval(()=>map.rotateTo((map.getBearing()+0.35)%360,{duration:0}),40);status('GLOBE ROTATION ACTIVE · TAP ROTATE TO STOP')}
+function clearRoute(){routeMarkers.forEach(m=>m.remove());routeMarkers=[];if(map.getSource('nexus-route')){if(map.getLayer('nexus-route-line'))map.removeLayer('nexus-route-line');map.removeSource('nexus-route')}routeLineAdded=false;routeEl.textContent=''}
+async function geocode(q){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);const r=await fetch(u,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('Place search returned HTTP '+r.status);const a=await r.json();if(!a.length)throw new Error('Could not find '+q);return{lat:+a[0].lat,lon:+a[0].lon,name:a[0].display_name}}
+async function searchPlace(){const q=document.getElementById('place').value.trim();if(!q)return;status('SEARCHING GLOBAL PLACE INDEX…');try{const p=await geocode(q);clearRoute();setLayer('3d');map.flyTo({center:[p.lon,p.lat],zoom:13,pitch:62,bearing:-18,duration:1800});const el=document.createElement('div');el.className='marker';routeMarkers.push(new maplibregl.Marker({element:el}).setLngLat([p.lon,p.lat]).setPopup(new maplibregl.Popup().setText(p.name)).addTo(map));status('LOCATION ACQUIRED · '+p.name)}catch(e){status('LOCATION SEARCH FAILED · '+e.message)}}
+async function showRoute(origin,destination){
+ setLayer('3d');status('ACQUIRING ROUTE COORDINATES…');routeEl.textContent='';
+ try{
+  const a=await geocode(origin);await new Promise(r=>setTimeout(r,1100));const b=await geocode(destination);
+  status('CALCULATING DRIVING ROUTE…');
+  const u='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson&steps=false';
+  const response=await fetch(u);if(!response.ok)throw new Error('Routing service returned HTTP '+response.status);
+  const data=await response.json();if(data.code!=='Ok'||!data.routes||!data.routes.length)throw new Error('No driving route was returned for these locations');
+  const r=data.routes[0],km=r.distance/1000,mins=Math.round(r.duration/60);
+  clearRoute();
+  map.addSource('nexus-route',{type:'geojson',data:{type:'Feature',properties:{},geometry:r.geometry}});
+  map.addLayer({id:'nexus-route-line',type:'line',source:'nexus-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff315b','line-width':5,'line-opacity':.96,'line-emissive-strength':1}});
+  const start=document.createElement('div');start.className='marker';
+  const finish=document.createElement('div');finish.className='marker dest';
+  routeMarkers.push(new maplibregl.Marker({element:start}).setLngLat([a.lon,a.lat]).setPopup(new maplibregl.Popup().setText('START · '+origin)).addTo(map));
+  routeMarkers.push(new maplibregl.Marker({element:finish}).setLngLat([b.lon,b.lat]).setPopup(new maplibregl.Popup().setText('DESTINATION · '+destination)).addTo(map));
+  const coords=r.geometry.coordinates;const bounds=coords.reduce((v,p)=>v.extend(p),new maplibregl.LngLatBounds(coords[0],coords[0]));
+  map.fitBounds(bounds,{padding:{top:150,bottom:110,left:45,right:45},duration:1500,pitch:58,maxZoom:13});
+  const time=mins>=60?Math.floor(mins/60)+' h '+(mins%60)+' min':mins+' min';
+  routeEl.textContent=km.toFixed(1)+' KM  ·  EST. '+time+' DRIVE';
+  status('3D ROUTE READY · '+origin+' → '+destination+' · ESTIMATE EXCLUDES LIVE TRAFFIC AND STOPS');
+  alert('NEXUS_ROUTE_RESULT|'+JSON.stringify({distanceKm:+km.toFixed(1),durationMinutes:mins,origin:origin,destination:destination}));
+ }catch(e){status('ROUTE UNAVAILABLE · '+e.message)}
+}
+function command(action,value){
+ if(action==='zoom_in'||action==='zoom_out'){const n=Math.max(1,Math.min(3,parseInt(value||'1',10)));for(let i=0;i<n;i++){if(action==='zoom_in')map.zoomIn();else map.zoomOut()}status(action==='zoom_in'?'ZOOMING IN':'ZOOMING OUT');return true}
+ if(action==='zoom_max'){map.setZoom(map.getMaxZoom());return true}
+ if(action==='world_view'){worldView();return true}
+ if(action==='3d'||action==='satellite_3d'){setLayer('3d');return true}
+ if(action==='tilt'){tiltMap();return true}
+ if(action==='rotate'){rotateMap();return true}
+ if(action==='pan'){const amount=Math.max(240,Math.round(Math.min(map.getCanvas().clientWidth,map.getCanvas().clientHeight)*.5));const offsets={north:[0,-amount],south:[0,amount],east:[amount,0],west:[-amount,0]};if(offsets[value]){map.panBy(offsets[value],{animate:false});status('MAP MOVED '+value.toUpperCase());return true}}
+ return false
+}
+map.on('load',()=>{addTerrain();setLayer('3d');status('3D SATELLITE ONLINE · DRAG TO ROTATE · PINCH TO ZOOM · TILT ENABLED')});
+map.on('error',e=>{if(e&&e.error)status('MAP DATA NOTICE · '+e.error.message)});
 window.NEXUS_MAP={showRoute,searchPlace,search:q=>{document.getElementById('place').value=q;searchPlace()},setLayer,command};
 </script>
 </body></html>
