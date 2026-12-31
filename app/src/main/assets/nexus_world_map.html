@@ -82,7 +82,7 @@ function setLayer(name){
  if(name==='3d'){
   if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','visible');
   if(map.getLayer('street'))map.setLayoutProperty('street','visibility','none');
-  addTerrain();map.setProjection({type:'globe'});map.easeTo({pitch:58,duration:900});
+  addTerrain();map.setProjection({type:'mercator'});map.easeTo({pitch:58,duration:900});
   status('3D SATELLITE ACTIVE · GLOBE + ELEVATION TERRAIN');
  }else if(name==='terrain'){
   if(map.getLayer('satellite'))map.setLayoutProperty('satellite','visibility','none');
@@ -97,8 +97,8 @@ function setLayer(name){
   map.setLayoutProperty('street','visibility','visible');removeTerrain();map.setProjection({type:'mercator'});map.easeTo({pitch:0,bearing:0,duration:900});status('STREET MAP ACTIVE');
  }
 }
-function setGlobe(){setLayer('3d');map.easeTo({center:[8.6753,9.082],zoom:2.2,pitch:25,bearing:0,duration:1300})}
-function worldView(){map.easeTo({center:[8.6753,9.082],zoom:2.2,pitch:28,bearing:0,duration:1200})}
+function setGlobe(){activeLayer='3d';setButtons();removeTerrain();map.setProjection({type:'globe'});map.easeTo({center:[8.6753,9.082],zoom:2.2,pitch:25,bearing:0,duration:1300});status('GLOBAL 3D GLOBE VIEW · SATELLITE IMAGERY')}
+function worldView(){setLayer('3d');map.easeTo({center:[8.6753,9.082],zoom:2.2,pitch:28,bearing:0,duration:1200})}
 function tiltMap(){map.easeTo({pitch:map.getPitch()>45?25:65,duration:700})}
 function rotateMap(){if(rotationTimer){clearInterval(rotationTimer);rotationTimer=null;status('GLOBE ROTATION STOPPED');return}rotationTimer=setInterval(()=>map.rotateTo((map.getBearing()+0.35)%360,{duration:0}),40);status('GLOBE ROTATION ACTIVE · TAP ROTATE TO STOP')}
 function clearRoute(){routeMarkers.forEach(m=>m.remove());routeMarkers=[];if(map.getSource('nexus-route')){if(map.getLayer('nexus-route-line'))map.removeLayer('nexus-route-line');map.removeSource('nexus-route')}routeLineAdded=false;routeEl.textContent=''}
