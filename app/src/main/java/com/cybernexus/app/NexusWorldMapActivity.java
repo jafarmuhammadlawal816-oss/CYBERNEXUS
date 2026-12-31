@@ -86,7 +86,7 @@ public class NexusWorldMapActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if ("satellite".equals(layer) || "terrain".equals(layer)) {
+                if ("satellite".equals(layer) || "terrain".equals(layer) || "3d".equals(layer)) {
                     view.evaluateJavascript("window.NEXUS_MAP && window.NEXUS_MAP.setLayer(" + JSONObject.quote(layer) + ")", null);
                 }
                 if (!mapAction.isEmpty()) {
