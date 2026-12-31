@@ -2615,6 +2615,7 @@ public class MainActivity extends Activity {
         }
 
         private void beginVoiceRecognition() {
+            if (!voiceSessionActive || listeningNow) return;
             // Keep the Android recognizer active during playback so the user can issue
             // the three voice-output controls. While NEXUS is speaking or muted,
             // onResults accepts only an exact speech-control phrase.
