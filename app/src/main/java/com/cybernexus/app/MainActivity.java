@@ -2315,8 +2315,7 @@ public class MainActivity extends Activity {
             speechOutputActive = true;
             speechPaused = false;
             speechPlayerPrepared = false;
-            // Half-duplex audio: stop microphone capture before NEXUS speaks.
-            pauseMicrophoneForNexusSpeech();
+            // Keep voice recognition running so the user can interrupt or mute playback.
             aiStatus = "NEXUS VOICE · GENERATING SPEECH";
             invalidate();
 
@@ -2448,12 +2447,16 @@ public class MainActivity extends Activity {
             });
         }
 
-        private void pauseMicrophoneForNexusSpeech() {
-            if (speechRecognizer != null && listeningNow) {
-                try { speechRecognizer.cancel(); } catch (Exception ignored) {}
-            }
-            listeningNow = false;
-            if (voiceSessionActive) updateVoiceStatus("NEXUS SPEAKING · MICROPHONE PAUSED");
+        private boolean isExactSpeechControlPhrase(String phrase) {
+            return "enough".equals(phrase) || "stop".equals(phrase)
+                    || "stop talking".equals(phrase) || "enough nexus".equals(phrase)
+                    || "nexus enough".equals(phrase) || "thats enough".equals(phrase)
+                    || "stop speaking".equals(phrase) || "mute".equals(phrase)
+                    || "mute nexus".equals(phrase) || "nexus mute".equals(phrase)
+                    || "mute voice".equals(phrase) || "mute nexus voice".equals(phrase)
+                    || "unmute".equals(phrase) || "unmute nexus".equals(phrase)
+                    || "nexus unmute".equals(phrase) || "unmute voice".equals(phrase)
+                    || "unmute nexus voice".equals(phrase);
         }
 
         private void resumeMicrophoneAfterNexusSpeech() {
@@ -2502,6 +2505,9 @@ public class MainActivity extends Activity {
                 aiStatus = "NEXUS VOICE · MUTED";
                 updateVoiceStatus("VOICE OUTPUT MUTED · SAY UNMUTE TO RESTORE");
                 invalidate();
+                if (voiceSessionActive && !listeningNow) {
+                    voiceHandler.postDelayed(() -> beginVoiceRecognition(), 250);
+                }
                 return true;
             }
             if (phrase.equals("unmute") || phrase.equals("unmute nexus") || phrase.equals("nexus unmute")
@@ -2515,6 +2521,9 @@ public class MainActivity extends Activity {
                 aiStatus = speechOutputActive ? "NEXUS SPEAKING · FISH AUDIO" : "CONNECTED · LISTENING";
                 updateVoiceStatus(speechOutputActive ? "NEXUS SPEAKING · LISTENING FOR COMMANDS" : "LISTENING · READY FOR COMMANDS");
                 invalidate();
+                if (voiceSessionActive && !listeningNow) {
+                    voiceHandler.postDelayed(() -> beginVoiceRecognition(), 250);
+                }
                 return true;
             }
             if (phrase.equals("enough") || phrase.equals("thats enough") || phrase.equals("stop speaking")
@@ -2606,7 +2615,9 @@ public class MainActivity extends Activity {
         }
 
         private void beginVoiceRecognition() {
-            if (!voiceSessionActive || listeningNow || speechOutputActive || speechMuted) return;
+            // Keep the Android recognizer active during playback so the user can issue
+            // the three voice-output controls. While NEXUS is speaking or muted,
+            // onResults accepts only an exact speech-control phrase.
             try {
                 if (speechRecognizer == null) {
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
@@ -2625,7 +2636,7 @@ public class MainActivity extends Activity {
                         @Override public void onEndOfSpeech() { listeningNow = false; }
                         @Override public void onError(int error) {
                             listeningNow = false;
-                            if (!voiceSessionActive || speechOutputActive) return;
+                            if (!voiceSessionActive) return;
                             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                                 updateVoiceStatus("MICROPHONE PERMISSION REQUIRED");
                                 return;
@@ -2636,8 +2647,19 @@ public class MainActivity extends Activity {
                             listeningNow = false;
                             ArrayList<String> matches = results == null ? null :
                                     results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                            if (matches != null && !matches.isEmpty()) processVoiceCommand(matches.get(0));
-                            if (voiceSessionActive && !speechOutputActive) voiceHandler.postDelayed(() -> beginVoiceRecognition(), 450);
+                            if (matches != null && !matches.isEmpty()) {
+                                String recognised = normaliseVoice(matches.get(0));
+                                if (speechOutputActive || speechMuted) {
+                                    // Never route NEXUS playback into the general command parser.
+                                    // Only exact, short control phrases are allowed in this state.
+                                    if (isExactSpeechControlPhrase(recognised)) handleSpeechControl(recognised);
+                                } else {
+                                    processVoiceCommand(matches.get(0));
+                                }
+                            }
+                            if (voiceSessionActive && !listeningNow) {
+                                voiceHandler.postDelayed(() -> beginVoiceRecognition(), 300);
+                            }
                         }
                         @Override public void onPartialResults(Bundle partialResults) {}
                         @Override public void onEvent(int eventType, Bundle params) {}
