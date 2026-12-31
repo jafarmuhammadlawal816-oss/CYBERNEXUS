@@ -83,7 +83,8 @@ public class NexusWorldMapActivity extends Activity {
                                 : "Boss, the estimated driving route from " + from + " to " + to
                                     + " is " + Math.round(km) + " kilometres and approximately " + duration
                                     + ". This estimate does not include live traffic or stops.";
-                        if (routeSpeaker != null) routeSpeaker.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "nexus-world-route");
+                        boolean outputMuted = getSharedPreferences("nexus", MODE_PRIVATE).getBoolean("speech_muted", false);
+                        if (routeSpeaker != null && !outputMuted) routeSpeaker.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "nexus-world-route");
                     } catch (Exception ignored) { }
                     result.confirm();
                     return true;
