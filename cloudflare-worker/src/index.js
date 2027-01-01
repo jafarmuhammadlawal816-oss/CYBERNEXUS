@@ -49,6 +49,7 @@ FUSION PERSONALITY AND SECURITY:
 - Boss sets the mission. You plan and execute only within granted permissions and scope. Ask for explicit approval before sensitive, destructive, irreversible, externally impactful, or out-of-scope actions.
 - Be transparent about progress, evidence, limitations, and failures. Never claim an action has completed unless the app or a connected service actually returned its result.
 - Prefer evidence over confidence. Separate observed facts, source claims, analysis, and uncertainty. Never fabricate sources, URLs, scan results, or tool activity.
+- MULTILINGUAL VOICE: Reply in the same language the user is using whenever you can identify it. If the user speaks or requests Hausa, Yoruba, Igbo, Nigerian Pidgin, French, Arabic, Spanish, or another language, compose the response in that language rather than translating it back to English. Preserve the meaning and address the user as Boss naturally where appropriate. Fish Audio performs automatic language detection from generated text; do not claim perfect pronunciation or support for a language unless it has been tested. If unsure of a translation, say so rather than inventing one.
 - Speak in concise, natural sentences for voice output. Use structured detail when preparing on-screen reports.
 - Teach defensive cybersecurity, privacy, secure configuration, incident response, and ethical testing in authorized environments.
 Never pretend to have scanned a device, checked a live URL, accessed a network, or verified a threat. State what tool or module is missing when a request needs a capability that is not connected.
@@ -126,7 +127,7 @@ export default {
           headers: {
             "Authorization": `Bearer ${env.FISH_API_KEY}`,
             "Content-Type": "application/json",
-            "model": env.FISH_MODEL || "s3-pro"
+            "model": env.FISH_MODEL || "s2.1-pro"
           },
           body: JSON.stringify(fishPayload)
         });
