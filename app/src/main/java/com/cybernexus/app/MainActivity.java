@@ -2996,6 +2996,7 @@ public class MainActivity extends Activity {
                 case "you there nexus":
                     reply = "Always within reach, Boss."; break;
                 case "nexus lets get moving":
+                case "lets get moving":
                     reply = "Right behind you, Boss."; break;
                 case "time to get to work":
                     reply = "Excellent. I've been waiting, Boss."; break;
