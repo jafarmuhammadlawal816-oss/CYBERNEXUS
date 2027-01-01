@@ -1,0 +1,4 @@
+<resources>
+    <string name="nexus_research_accessibility_description">Collects visible public web page text in supported browsers only while a user-started NEXUS research mission is active. It does not collect passwords or private messages. A notification provides a stop control.</string>
+    <string name="nexus_autonomy_accessibility_description">Allows NEXUS to inspect and interact with visible app screens during user-started automation missions. Protected screens and Android restrictions remain unavailable. Stop the service in Android Accessibility settings at any time.</string>
+</resources>
