@@ -2761,6 +2761,35 @@ public class MainActivity extends Activity {
         }
 
         private void handleWorldMapVoiceCommand(String value) {
+            if (value.equals("open tracking centre") || value.equals("open tracking center")
+                    || value.equals("open device recovery") || value.equals("open anti theft tracking")
+                    || value.equals("open anti theft mode") || value.equals("locate my phone")
+                    || value.equals("find my lost phone") || value.equals("track my phone")
+                    || value.equals("show device location") || value.equals("show last known location")
+                    || value.equals("open tracking map") || value.equals("show tracking map")) {
+                openNexusWorldMap("", "", "");
+                speakCommandReply("Boss, the NEXUS device recovery console is open. Google Find Hub connection is required before I can retrieve a device location. A Gmail address alone cannot locate a phone.");
+                return;
+            }
+            if (value.equals("tilt map") || value.equals("tilt the map") || value.equals("change camera angle")) {
+                openNexusWorldMapAction("tilt", ""); return;
+            }
+            if (value.equals("rotate map") || value.equals("rotate the globe") || value.equals("spin the globe")) {
+                openNexusWorldMapAction("rotate", ""); return;
+            }
+            if (value.equals("hide tracking panel") || value.equals("hide device panel") || value.equals("collapse tracking panel")) {
+                openNexusWorldMapAction("toggle_panel", ""); return;
+            }
+            if (value.equals("show tracking panel") || value.equals("expand tracking panel")) {
+                openNexusWorldMapAction("show_panel", ""); return;
+            }
+            if (value.equals("centre on nigeria") || value.equals("center on nigeria") || value.equals("show nigeria")) {
+                openNexusWorldMap("", "", "Nigeria"); return;
+            }
+            if (value.equals("show my world") || value.equals("global overview") || value.equals("show the globe")) {
+                openNexusWorldMapAction("world_view", ""); return;
+            }
+
             String[] flightPrefixes = {"how long can i fly from ", "how long will it take to fly from ", "how long to fly from ", "how long is the flight from ", "how long can i travel by plane from ", "how long will it take by plane from ", "how long can i travel by air from ", "flight time from ", "flying time from ", "flight duration from "};
             for (String prefix : flightPrefixes) {
                 if (value.startsWith(prefix)) {
