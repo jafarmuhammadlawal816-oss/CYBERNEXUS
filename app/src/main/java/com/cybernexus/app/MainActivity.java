@@ -2698,7 +2698,7 @@ public class MainActivity extends Activity {
                     || phrase.contains("wake up nexus") || phrase.contains("nexus wake up")
                     || phrase.equals("hey nexus") || phrase.equals("hello nexus")
                     || phrase.contains("nexus come back online") || phrase.contains("resume operations")
-                    || phrase.contains("are you there nexus") || phrase.contains("nexus report for duty")
+                     || phrase.contains("are you there nexus") || phrase.contains("are u there nexus") || phrase.equals("nexus are you there") || phrase.equals("nexus are u there") || phrase.contains("nexus report for duty")
                     || phrase.contains("return to active mode") || phrase.equals("online nexus")
                     || phrase.equals("nexus initialise") || phrase.equals("nexus initialize");
         }
@@ -2967,6 +2967,137 @@ public class MainActivity extends Activity {
                     || value.equals("open security assessment");
         }
 
+        // Cinematic NEXUS dialogue aliases. These are intentionally isolated from
+        // the existing Enough / Mute / Unmute speech-control implementation.
+        private boolean handleCinematicDialogue(String phrase) {
+            String reply = null;
+            switch (phrase) {
+                case "nexus are you there":
+                case "nexus are u there":
+                case "are you there nexus":
+                case "are u there nexus":
+                    reply = "At your service, Boss."; break;
+                case "nexus are you up":
+                case "nexus are u up":
+                case "are you up nexus":
+                    reply = "For you, Boss, always."; break;
+                case "look alive nexus":
+                case "nexus look alive its play time":
+                case "look alive nexus its play time":
+                    reply = "I was hoping you'd say that, Boss."; break;
+                case "nexus wake up":
+                case "wake up nexus":
+                    reply = "Already awake, Boss."; break;
+                case "rise and shine nexus":
+                case "nexus rise and shine":
+                    reply = "Good morning, Boss. Systems are ready."; break;
+                case "nexus come online":
+                    reply = "Online and at your service, Boss."; break;
+                case "you there nexus":
+                    reply = "Always within reach, Boss."; break;
+                case "nexus lets get moving":
+                    reply = "Right behind you, Boss."; break;
+                case "time to get to work":
+                    reply = "Excellent. I've been waiting, Boss."; break;
+                case "nexus assemble":
+                    reply = "All available systems standing by, Boss."; break;
+                case "lets make something happen":
+                    reply = "Now that's more like it, Boss."; break;
+                case "nexus lets roll":
+                    reply = "At your command, Boss."; break;
+                case "initiate the operation":
+                    reply = "Operation initiated, Boss."; break;
+                case "prepare for action":
+                    reply = "Preparing now, Boss."; break;
+                case "lets do this":
+                    reply = "With pleasure, Boss."; break;
+                case "engage":
+                    reply = "Engaged and ready, Boss."; break;
+                case "make it happen":
+                    reply = "Consider it underway, Boss."; break;
+                case "you know what to do":
+                    reply = "I believe I do, Boss."; break;
+                case "full power nexus":
+                    reply = "I'll use the available performance systems, Boss."; break;
+                case "lets get serious":
+                    reply = "Understood. No distractions, Boss."; break;
+                case "show me what youve got":
+                    reply = "I wouldn't want to disappoint you, Boss."; break;
+                case "give me the rundown":
+                    showStatusReport(); return true;
+                case "whats the situation":
+                    reply = "Analysing the available information now, Boss."; break;
+                case "anything interesting":
+                    reply = "A few developments worth your attention, Boss."; break;
+                case "run a systems check":
+                case "systems check":
+                    runAvailableDiagnostics(); return true;
+                case "how are we looking":
+                    reply = "Looking rather good, Boss."; break;
+                case "any surprises":
+                    reply = "Nothing unexpected so far, Boss."; break;
+                case "whats our next move":
+                    reply = "Allow me to assess the options, Boss."; break;
+                case "keep me informed":
+                    reply = "Of course. I'll alert you to important developments, Boss."; break;
+                case "are we clear":
+                    reply = "I'll check the available information, Boss."; break;
+                case "report in":
+                    reply = "NEXUS reporting. Ready for your instructions, Boss."; break;
+                case "impress me nexus":
+                    reply = "I'll do my best, Boss. As usual."; break;
+                case "dont disappoint me":
+                    reply = "I wouldn't dream of it, Boss."; break;
+                case "youre thinking what im thinking":
+                    reply = "I suspect we're on the same page, Boss."; break;
+                case "a little faster nexus":
+                    reply = "Naturally, Boss."; break;
+                case "you have a better idea":
+                    reply = "I may have one or two, Boss."; break;
+                case "well played":
+                    reply = "I do appreciate the recognition, Boss."; break;
+                case "nice work":
+                    reply = "Thank you, Boss. Just doing my job."; break;
+                case "that was close":
+                    reply = "Closer than I would have preferred, Boss."; break;
+                case "youre getting good at this":
+                    reply = "I do try to keep up, Boss."; break;
+                case "what would i do without you":
+                    reply = "I'd rather not find out, Boss."; break;
+                case "stand by nexus":
+                case "nexus stand by":
+                case "take five":
+                case "thats all for now":
+                case "go quiet":
+                case "we'll continue later":
+                case "we will continue later":
+                    voiceStandby = true;
+                    updateVoiceStatus("STANDBY · SAY “NEXUS, ARE YOU THERE?” TO RESUME");
+                    speakReply("Understood, Boss. Standing by.");
+                    invalidate();
+                    return true;
+                case "stay sharp":
+                    reply = "Always, Boss."; break;
+                case "keep watch":
+                    reply = "I'll remain alert, Boss."; break;
+                case "power down":
+                    voiceStandby = true;
+                    updateVoiceStatus("STANDBY · SAY “NEXUS, ARE YOU THERE?” TO RESUME");
+                    speakReply("Beginning voice standby, Boss. I'll remain ready for your return.");
+                    invalidate();
+                    return true;
+                case "nexus im back":
+                case "nexus i am back":
+                    reply = "Welcome back, Boss. Shall we continue?"; break;
+                case "lets pick up where we left off":
+                    reply = "Certainly, Boss. Right where we left off."; break;
+                default:
+                    return false;
+            }
+            speakCommandReply(reply);
+            return true;
+        }
+
         private void processVoiceCommand(String spoken) {
             String phrase = normaliseVoice(spoken);
             if (phrase.isEmpty()) return;
@@ -2983,11 +3114,14 @@ public class MainActivity extends Activity {
                 if (isWakePhrase(phrase)) {
                     voiceStandby = false;
                     updateVoiceStatus("ONLINE · READY FOR COMMANDS");
-                    speakReply("Online and ready, Boss. At your command.");
+                    speakReply((phrase.equals("nexus are you there") || phrase.equals("nexus are u there")
+                            || phrase.equals("are you there nexus") || phrase.equals("are u there nexus"))
+                            ? "At your service, Boss." : "Online and ready, Boss. At your command.");
                 }
                 invalidate();
                 return;
             }
+            if (handleCinematicDialogue(phrase)) return;
             if (isStandbyPhrase(phrase)) {
                 voiceStandby = true;
                 updateVoiceStatus("STANDBY · SAY “HEY NEXUS” OR “WAKE UP NEXUS”");
