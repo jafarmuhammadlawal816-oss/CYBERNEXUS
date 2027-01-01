@@ -2761,27 +2761,11 @@ public class MainActivity extends Activity {
         }
 
         private void handleWorldMapVoiceCommand(String value) {
-            if (value.equals("open tracking centre") || value.equals("open tracking center")
-                    || value.equals("open device recovery") || value.equals("open anti theft tracking")
-                    || value.equals("open anti theft mode") || value.equals("locate my phone")
-                    || value.equals("find my lost phone") || value.equals("track my phone")
-                    || value.equals("show device location") || value.equals("show last known location")
-                    || value.equals("open tracking map") || value.equals("show tracking map")) {
-                openNexusWorldMap("", "", "");
-                speakCommandReply("Boss, the NEXUS device recovery console is open. Google Find Hub connection is required before I can retrieve a device location. A Gmail address alone cannot locate a phone.");
-                return;
-            }
             if (value.equals("tilt map") || value.equals("tilt the map") || value.equals("change camera angle")) {
                 openNexusWorldMapAction("tilt", ""); return;
             }
             if (value.equals("rotate map") || value.equals("rotate the globe") || value.equals("spin the globe")) {
                 openNexusWorldMapAction("rotate", ""); return;
-            }
-            if (value.equals("hide tracking panel") || value.equals("hide device panel") || value.equals("collapse tracking panel")) {
-                openNexusWorldMapAction("toggle_panel", ""); return;
-            }
-            if (value.equals("show tracking panel") || value.equals("expand tracking panel")) {
-                openNexusWorldMapAction("show_panel", ""); return;
             }
             if (value.equals("centre on nigeria") || value.equals("center on nigeria") || value.equals("show nigeria")) {
                 openNexusWorldMap("", "", "Nigeria"); return;
@@ -3047,16 +3031,8 @@ public class MainActivity extends Activity {
                     || command.equals("show the route on map") || command.equals("display route on map")
                     || command.equals("map it") || command.equals("show route")
                     || (command.startsWith("show ") && command.endsWith(" on map"))
-                    || command.equals("open tracking centre") || command.equals("open tracking center")
-                    || command.equals("open device recovery") || command.equals("open anti theft tracking")
-                    || command.equals("open anti theft mode") || command.equals("locate my phone")
-                    || command.equals("find my lost phone") || command.equals("track my phone")
-                    || command.equals("show device location") || command.equals("show last known location")
-                    || command.equals("open tracking map") || command.equals("show tracking map")
                     || command.equals("tilt map") || command.equals("tilt the map") || command.equals("change camera angle")
                     || command.equals("rotate map") || command.equals("rotate the globe") || command.equals("spin the globe")
-                    || command.equals("hide tracking panel") || command.equals("hide device panel") || command.equals("collapse tracking panel")
-                    || command.equals("show tracking panel") || command.equals("expand tracking panel")
                     || command.equals("centre on nigeria") || command.equals("center on nigeria") || command.equals("show nigeria")
                     || command.equals("show my world") || command.equals("global overview") || command.equals("show the globe")
                     || command.equals("open world map") || command.equals("open nexus world")
