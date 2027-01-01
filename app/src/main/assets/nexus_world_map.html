@@ -177,4 +177,46 @@ map.on('load',()=>{addTerrain();setLayer('3d');status('3D SATELLITE ONLINE · DR
 map.on('error',e=>{if(e&&e.error)status('MAP DATA NOTICE · '+e.error.message)});
 window.NEXUS_MAP={showRoute,searchPlace,search:q=>{document.getElementById('place').value=q;searchPlace()},setLayer,command};
 </script>
+
+<style>
+/* NEXUS mobile tracking command deck */
+#trackerDeck{position:absolute;z-index:8;left:10px;right:10px;top:10px;bottom:78px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#trackerTop{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid #168bffb8;border-radius:14px;background:linear-gradient(120deg,rgba(2,14,38,.94),rgba(4,28,62,.88));box-shadow:0 0 22px #087cff44;backdrop-filter:blur(14px)}
+#trackerTop strong{font-size:14px;letter-spacing:2px;color:#eaf8ff}
+#trackerTop small{display:block;margin-top:3px;font-size:9px;letter-spacing:1.5px;color:#62dfff}
+#trackerState{font-size:9px;color:#ffcf72;text-align:right;max-width:112px;line-height:1.35}
+#trackerPanel{pointer-events:auto;margin-top:auto;max-height:48%;overflow-y:auto;overscroll-behavior:contain;padding:12px;border:1px solid #168bff9c;border-radius:16px;background:linear-gradient(145deg,rgba(2,12,31,.94),rgba(3,24,52,.88));box-shadow:0 0 26px #087cff42,inset 0 0 20px #168bff12;backdrop-filter:blur(15px)}
+#trackerPanel h2{font-size:12px;letter-spacing:1.8px;margin:0 0 8px;color:#8ceeff}
+#trackerNotice{font-size:11px;line-height:1.45;color:#c8e6fa;padding:10px;border:1px solid #2677bd66;border-radius:10px;background:#061a35b8}
+#trackerNotice b{color:#ffd27c}
+#trackerActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:9px}
+#trackerActions button{min-height:42px;font-size:10px;white-space:normal}
+#trackerActions button.primary{background:linear-gradient(130deg,#075ba5,#06234b);border-color:#63eaff}
+#trackerFoot{font-size:9px;color:#86abc7;line-height:1.4;margin-top:9px}
+#trackerToggle{pointer-events:auto;align-self:flex-end;border-radius:999px;padding:9px 13px}
+@media (max-height:620px){#trackerPanel{max-height:39%;padding:9px}#trackerTop{padding:9px 12px}#trackerDeck{bottom:66px;gap:7px}}
+@media (min-width:700px){#trackerDeck{left:22px;right:22px;top:18px;bottom:90px}#trackerPanel{align-self:flex-start;width:340px;max-height:52%}}
+</style>
+<div id="trackerDeck">
+ <div id="trackerTop">
+  <div><strong>NEXUS TRACKING</strong><small>ANTI-THEFT RECOVERY CONSOLE</small></div>
+  <div id="trackerState">DEVICE SERVICE NOT CONNECTED</div>
+ </div>
+ <div id="trackerPanel">
+  <h2>DEVICE RECOVERY</h2>
+  <div id="trackerNotice"><b>Awaiting secure device connection.</b><br>Connect an authorised Google Find Hub device service to retrieve its available location. A Gmail address alone cannot provide GPS coordinates.</div>
+  <div id="trackerActions">
+   <button class="primary" onclick="nexusTrackerInfo()">CONNECT FIND HUB</button>
+   <button onclick="worldView()">GLOBAL 3D VIEW</button>
+   <button onclick="setLayer('3d')">SATELLITE MODE</button>
+   <button onclick="toggleTracker()">HIDE PANEL</button>
+  </div>
+  <div id="trackerFoot">No live location is being claimed. Offline devices may only have a last-known location, depending on Google's Find Hub availability and device settings.</div>
+ </div>
+</div>
+<script>
+function toggleTracker(){const p=document.getElementById('trackerPanel');p.style.display=p.style.display==='none'?'block':'none'}
+function nexusTrackerInfo(){document.getElementById('trackerNotice').innerHTML='<b>Secure connection required.</b><br>Google Find Hub is the supported recovery route. Sign in with the Google account that owns the device in Google Find Hub. NEXUS does not yet have an authorised location-service connection.';document.getElementById('trackerState').textContent='WAITING FOR GOOGLE FIND HUB'}
+</script>
+
 </body></html>
