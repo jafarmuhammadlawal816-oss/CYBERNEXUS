@@ -3092,6 +3092,7 @@ public class MainActivity extends Activity {
                 case "lets pick up where we left off":
                     reply = "Certainly, Boss. Right where we left off."; break;
                 default:
+                    if (phrase.startsWith("nexus ")) return handleCinematicDialogue(phrase.substring(6));
                     return false;
             }
             speakCommandReply(reply);
