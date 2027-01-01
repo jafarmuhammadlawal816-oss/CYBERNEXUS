@@ -166,6 +166,10 @@ async function showRoute(origin,destination,travelMode='driving'){
 function command(action,value){
  if(action==='zoom_in'||action==='zoom_out'){const n=Math.max(1,Math.min(3,parseInt(value||'1',10)));for(let i=0;i<n;i++){if(action==='zoom_in')map.zoomIn();else map.zoomOut()}status(action==='zoom_in'?'ZOOMING IN':'ZOOMING OUT');return true}
  if(action==='zoom_max'){map.setZoom(map.getMaxZoom());return true}
+ if(action==='tilt'){tiltMap();return true}
+ if(action==='rotate'){rotateMap();return true}
+ if(action==='toggle_panel'){toggleTracker();return true}
+ if(action==='show_panel'){const p=document.getElementById('trackerPanel');if(p)p.style.display='block';return true}
  if(action==='world_view'){worldView();return true}
  if(action==='3d'||action==='satellite_3d'){setLayer('3d');return true}
  if(action==='tilt'){tiltMap();return true}
